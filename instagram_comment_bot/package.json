@@ -1,0 +1,25 @@
+{
+  "name": "ace-instagram-comment-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloud webhook service on Vercel that auto-replies to @doctoraceboogie Instagram comments in Ace's voice via the Unified Instagram API and Gemini.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/bot.test.ts",
+    "simulate": "tsx scripts/simulate.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "@upstash/redis": "^1.34.3",
+    "@vercel/functions": "^2.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

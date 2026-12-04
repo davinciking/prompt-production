@@ -6,9 +6,12 @@ This workspace operates the multi-agent content system specified in the architec
 flowchart LR
     Researcher["1. Researcher Agent\n(Scrapes & populates DB)"] --> DB[("Knowledge Store\n(research.db)")]
     DB <--> RAG["2. RAG Agent\n(Queries & reads source URLs)"]
+    IG[("Instagram Dashboard\n(instagram_dashboard/data)")] <--> Analytics["5. Analytics Agent\n(Statistically gated insights & A/B tests)"]
     RAG --> Strategist["3. Content Strategist Agent\n(Surveys DB, grades 3 ideas, briefs winner)"]
+    Analytics -->|"Topic & Pillar Performance\n(SIGNIFICANT only)"| Strategist
     Strategist --> Writer["4. Content Writer Agent\n(Deep RAG research, writes full script & pack)"]
     RAG --> Writer
+    Analytics -->|"Post Style, Hooks & Retention\n(SIGNIFICANT only)"| Writer
 ```
 
 1. **Researcher Agent (`researcher-agent`) & Knowledge Store (`research.db`)**:
@@ -33,5 +36,15 @@ flowchart LR
    - **Mandatory Persona Imports:** Loads `content-marketing-workspace/Ace Character Bible v2.0.md` and `content-marketing-workspace/Ace Taste.md` at startup for voice, Google Flow Base Character Anchor, and styling/proportion standards.
    - Takes the 1-paragraph approved concept from the Strategist.
    - Queries the RAG Agent to conduct the deep-dive factual investigation (extracting exact quotes, dates, fabric weights, garment proportions, prices, reference images, exact products, and source URLs).
+   - Queries the Analytics Agent (`--mode writer`) for statistically significant post-style/hook/CTA/length & style-experiment insights.
    - Writes 100% of the creative deliverable: 4-column video script table with `[Subject Anchor: Ace]` and Google Flow prompts, 8-slide carousel, Story funnel, Social SEO captions, clickable source links `[Title](source_url)`, and the Visual & Product Reference Appendix.
    - Saves final deliverable to `content-marketing-workspace/`.
+
+5. **Analytics Agent (`analytics-agent`)**:
+   - **Role:** Sole manager & statistical analyst for `instagram_dashboard/` (`analytics_query.py`, `fetch_insights.py`, `data/`).
+   - **Strict Separation of Concerns:** Provides **topic/pillar/clothing/event/person performance + topic experiments ONLY** to the Content Strategist (`--mode strategist`), and **visual hook/text hook/CTA/audio/length + style experiments** to the Content Writer (`--mode writer`).
+   - **Strict Statistical Significance Guardrail:** Never makes directional judgments unless `analytics_query.py` confirms statistical significance (`n >= 3` per variant for experiments / `n >= 5` per group for observational metrics AND `>= 95%` bootstrap win probability over 2,000 resamples). Otherwise returns `INSUFFICIENT_DATA` / `INCONCLUSIVE` so agents fall back cleanly to `Ace Taste.md` and `Ace Character Bible v2.0.md`.
+
+6. **Comment Responder Agent (`comment-responder-agent`) & Cloud Webhook Bot (`instagram_comment_bot/`)**:
+   - **Role:** Manages the Vercel serverless webhook service (`instagram_comment_bot/`) that automatically replies to live Instagram comments on `@doctoraceboogie` using the Unified Instagram Graph API (`instagram_manage_comments`) and Gemini (`gemini-3.5-flash-lite`) grounded in `Ace Character Bible v2.0.md` and `Ace Taste.md`.
+   - **Safety Guardrails:** Verifies Meta `X-Hub-Signature-256`, prevents self-reply loops, deduplicates comment IDs via Upstash Redis, silently skips spam/bots, and flags business/legal/sensitive comments to `/api/flagged` for human review.

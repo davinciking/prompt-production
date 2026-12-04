@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/webhook.ts": {
+      "maxDuration": 30
+    },
+    "api/flagged.ts": {
+      "maxDuration": 15
+    }
+  }
+}

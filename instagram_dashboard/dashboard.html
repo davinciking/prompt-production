@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Instagram Analytics — Full API Dashboard</title>
+<style>
+:root{
+  --bg:#f6f7f9;--card:#ffffff;--ink:#111827;--ink2:#4b5563;--muted:#6b7280;--grid:#e5e7eb;
+  --accent:#2563eb;--accent2:#7c3aed;--pink:#db2777;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--green:#16a34a;
+  --radius:14px;--shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0b0f17;--card:#131a26;--ink:#f3f4f6;--ink2:#d1d5db;--muted:#9ca3af;--grid:#253042;
+    --accent:#60a5fa;--accent2:#a78bfa;--pink:#f472b6;--teal:#2dd4bf;--amber:#fbbf24;--red:#f87171;--green:#4ade80;
+    --shadow:0 1px 4px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 20px 64px}
+
+/* Header */
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:12px}
+.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid var(--grid);background:var(--card)}
+h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em}
+.sub{font-size:12.5px;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--grid);border-radius:10px;padding:2px}
+.seg button{border:0;background:none;color:var(--ink2);font:inherit;font-size:12.5px;padding:5px 10px;border-radius:8px;cursor:pointer;font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.btn{font:inherit;font-size:12.5px;font-weight:600;padding:7px 12px;border-radius:9px;border:1px solid var(--grid);background:var(--card);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn:disabled{opacity:.55;cursor:wait}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--grid);margin:8px 0 18px;overflow-x:auto}
+.tabs button{font:inherit;font-size:13.5px;font-weight:500;border:0;background:none;color:var(--ink2);padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:700}
+
+/* Banners */
+.banner{padding:10px 14px;border-radius:10px;border:1px solid var(--grid);background:var(--card);margin-bottom:12px;font-size:13px}
+.banner.warn{border-color:color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 10%,var(--card))}
+.banner.info{border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}
+.banner.err{border-color:color-mix(in srgb,var(--red) 45%,transparent);background:color-mix(in srgb,var(--red) 10%,var(--card))}
+
+/* Layout & Cards */
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--grid);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);margin-bottom:14px}
+.card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.card h2{margin:0;font-size:15px;font-weight:700}
+.kpi{background:var(--card);border:1px solid var(--grid);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);position:relative;cursor:help}
+.kpi .label{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:6px}
+.kpi .val{font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .meta{font-size:11.5px;color:var(--muted);margin-top:3px}
+.qmark{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--grid);font-size:10px;color:var(--muted);flex-shrink:0}
+
+/* Donuts & Bars */
+.donut-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
+.donut{position:relative;width:148px;height:148px;flex-shrink:0}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.donut-center .n{font-size:24px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.donut-center .l{font-size:11.5px;color:var(--muted);margin-top:2px}
+.legend{flex:1;min-width:160px;display:flex;flex-direction:column;gap:8px}
+.leg-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.leg-left{display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex-shrink:0}
+.bar-row{margin-bottom:9px}
+.bar-row .top{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:3px}
+.bar-track{height:7px;background:var(--grid);border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;background:var(--accent)}
+
+/* Metric Pills & Chart */
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pill{font:inherit;font-size:12px;padding:5px 10px;border-radius:99px;border:1px solid var(--grid);background:var(--bg);color:var(--ink2);cursor:pointer}
+.pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.chart-box{width:100%;overflow:hidden}
+.chart-box svg{width:100%;height:auto;display:block}
+
+/* Tables */
+.tablewrap{overflow:auto;max-height:520px;border:1px solid var(--grid);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:var(--bg);color:var(--ink2);font-weight:600;z-index:1;cursor:pointer;user-select:none}
+th.l,td.l{text-align:left}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+tr.click{cursor:pointer}
+.thumb{width:34px;height:44px;border-radius:6px;object-fit:cover;background:var(--grid);display:inline-block;vertical-align:middle}
+.cap{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Badges */
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid var(--grid)}
+.badge.ok{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,transparent);background:color-mix(in srgb,var(--green) 10%,transparent)}
+.badge.lock{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 12%,transparent)}
+.badge.no{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent);background:color-mix(in srgb,var(--red) 10%,transparent)}
+.badge.fmt{color:var(--ink2);background:var(--bg)}
+
+/* Tooltip */
+#tip{position:fixed;z-index:9999;max-width:320px;background:#111827;color:#f9fafb;padding:9px 11px;border-radius:9px;font-size:12px;line-height:1.45;pointer-events:none;box-shadow:0 10px 25px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);opacity:0;transition:opacity .1s}
+#tip b{color:#93c5fd;display:block;margin-bottom:2px}
+#tip .calc{color:#d1d5db;font-size:11px;margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,.14)}
+
+/* Drawer */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,94vw);background:var(--card);border-left:1px solid var(--grid);z-index:51;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.2)}
+.drawer-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--grid)}
+.drawer-body{flex:1;overflow:auto;padding:16px 18px}
+.drawer-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--grid)}
+.field{margin-bottom:10px}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--ink2);margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;font:inherit;font-size:13px;padding:7px 9px;border-radius:8px;border:1px solid var(--grid);background:var(--bg);color:var(--ink)}
+.field textarea{min-height:64px;resize:vertical}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+details.raw{margin:8px 0;border:1px solid var(--grid);border-radius:10px;padding:8px 12px;background:var(--bg)}
+details.raw summary{cursor:pointer;font-weight:600;font-size:13px}
+details.raw pre{max-height:360px;overflow:auto;font-size:11.5px;margin:8px 0 0;white-space:pre-wrap;word-break:break-word}
+#toast{position:fixed;bottom:18px;right:18px;background:var(--ink);color:var(--card);padding:9px 14px;border-radius:10px;font-size:13px;font-weight:500;z-index:999;opacity:0;transition:opacity .2s;pointer-events:none}
+.empty{text-align:center;padding:24px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img id="avatar" class="avatar" alt="" hidden referrerpolicy="no-referrer">
+      <div>
+        <h1 id="title">Instagram Analytics</h1>
+        <div class="sub" id="subtitle">Loading…</div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="range" role="group" aria-label="Date range">
+        <button data-d="7">7d</button>
+        <button data-d="30">30d</button>
+        <button data-d="0">All</button>
+      </div>
+      <button class="btn primary" id="refreshBtn" hidden>Refresh data</button>
+    </div>
+  </header>
+
+  <div id="banners"></div>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="overview">Overview &amp; Daily Trends</button>
+    <button role="tab" data-tab="content">All Content</button>
+    <button role="tab" data-tab="audience">Audience &amp; Breakdowns</button>
+    <button role="tab" data-tab="constraints">API Constraints &amp; Raw Data</button>
+  </nav>
+
+  <main id="main"></main>
+</div>
+
+<div id="tip" role="tooltip"></div>
+<div id="scrim" class="scrim" hidden></div>
+<aside id="drawer" class="drawer" hidden aria-label="Details">
+  <div class="drawer-head"><h2 id="drawerTitle" style="margin:0;font-size:16px">Details</h2><button class="btn" id="drawerClose">✕</button></div>
+  <div class="drawer-body" id="drawerBody"></div>
+  <div class="drawer-foot" id="drawerFoot"></div>
+</aside>
+<div id="toast"></div>
+
+<script src="data/dashboard_data.js"></script>
+<script src="data/fetch_status.js"></script>
+<script>
+(async function(){
+'use strict';
+
+/* ============================================================ Metric Glossary (Hover Tooltips) */
+const GLOSSARY = {
+  reach_dedup: {
+    t: 'Accounts Reached (Deduplicated)',
+    d: 'Estimated unique Instagram accounts that saw any of your content at least once during the selected window.',
+    c: 'Meta Graph API: GET /{ig_id}/insights?metric=reach&period=day&metric_type=total_value over the full window (true deduplicated unique accounts — not a daily sum).'
+  },
+  reach_daily: {
+    t: 'Daily Accounts Reached',
+    d: 'Estimated unique accounts that saw your content on each individual UTC calendar day.',
+    c: 'Meta Graph API: GET /{ig_id}/insights?metric=reach&period=day&metric_type=total_value (1 call per day). Note: summing across days double-counts repeat visitors.'
+  },
+  views: {
+    t: 'Total Views',
+    d: 'Total number of times your Reels, Carousels, Feed posts, and Stories were played or displayed (includes replays). Replaced legacy Impressions/Plays.',
+    c: 'Meta Graph API: metric=views (additive across days and formats).'
+  },
+  accounts_engaged: {
+    t: 'Accounts Engaged',
+    d: 'Unique Instagram accounts that interacted with your account or content (likes, comments, saves, shares, replies).',
+    c: 'Meta Graph API: GET /{ig_id}/insights?metric=accounts_engaged&metric_type=total_value.'
+  },
+  total_interactions: {
+    t: 'Total Interactions',
+    d: 'Combined count of all organic actions on your content: likes + comments + shares + saves + replies.',
+    c: 'Meta Graph API: metric=total_interactions.'
+  },
+  likes: { t: 'Likes', d: 'Organic likes received across your content.', c: 'Meta Graph API: metric=likes (or like_count on media object).' },
+  comments: { t: 'Comments', d: 'Organic comments left on your posts and Reels.', c: 'Meta Graph API: metric=comments (or comments_count on media object).' },
+  shares: { t: 'Shares', d: 'Times users shared your post/Reel via DM or Stories — the #1 organic distribution signal.', c: 'Meta Graph API: metric=shares.' },
+  saves: { t: 'Saves', d: 'Times users bookmarked your post/Reel to a collection — the #1 high-intent utility signal.', c: 'Meta Graph API: metric=saves (account) / metric=saved (media).' },
+  reposts: { t: 'Reposts', d: 'Times other Instagram users reposted your Reel or Feed post.', c: 'Meta Graph API: metric=reposts on /{media_id}/insights.' },
+  replies: { t: 'Story Replies', d: 'Direct message replies sent from your Stories (returns 0 for EU/Japan due to regional privacy rules).', c: 'Meta Graph API: metric=replies.' },
+  profile_links_taps: { t: 'Profile Link Taps', d: 'Total taps on external links in your Instagram bio.', c: 'Meta Graph API: metric=profile_links_taps.' },
+  follows: { t: 'Follows', d: 'New accounts that followed you (account-level or directly from a Feed/Story post).', c: 'Meta Graph API: metric=follows_and_unfollows (breakdown=follow_type) or media metric=follows.' },
+  unfollows: { t: 'Unfollows', d: 'Accounts that unfollowed you on a given day.', c: 'Meta Graph API: metric=follows_and_unfollows (NON_FOLLOWER bucket).' },
+  follower_change: { t: 'Net Follower Change', d: 'Daily net change in total followers (follows minus unfollows).', c: 'Meta Graph API: metric=follower_count (time_series, requires >=100 followers) or derived from follows - unfollows.' },
+  followers: { t: 'Total Followers', d: 'Total follower count recorded in daily snapshots.', c: 'Recorded daily in data/history.csv from GET /{ig_id}?fields=followers_count.' },
+  profile_visits: { t: 'Profile Visits', d: 'Number of times users tapped through from a post/Story to view your profile.', c: 'Meta Graph API: metric=profile_visits (Feed & Story media).' },
+  avg_watch: { t: 'Average Watch Time', d: 'Mean duration viewers watched a Reel per play (including replays).', c: 'Meta Graph API: metric=ig_reels_avg_watch_time (returned in ms, displayed in seconds).' },
+  total_watch: { t: 'Total Watch Time', d: 'Cumulative watch time across all plays of a Reel.', c: 'Meta Graph API: metric=ig_reels_video_view_total_time (ms).' },
+  skip_rate: { t: '3-Second Skip Rate', d: 'Percentage of initial views where viewers swiped away within the first 3 seconds (lower = stronger hook).', c: 'Meta Graph API: metric=reels_skip_rate (estimated / in development; excludes replays).' },
+  completion: { t: 'Estimated Completion', d: 'Estimated fraction of a Reel watched on average, capped at 100%.', c: 'Calculated locally: min(100%, (ig_reels_avg_watch_time / 1000) ÷ length_s). Requires entering Reel length (s) in post metadata.' },
+  shares_rate: { t: 'Shares per 1K Reach', d: 'Normalized share velocity measuring how often viewers pass a post along.', c: 'Calculated locally: (shares ÷ reach) × 1,000.' },
+  saves_rate: { t: 'Saves per 1K Reach', d: 'Normalized bookmark velocity measuring reference/utility value.', c: 'Calculated locally: (saved ÷ reach) × 1,000.' },
+  reach_by_follow_type: { t: 'Unique Reach: Followers vs. Non-Followers', d: 'Split of unique accounts reached into existing followers vs. non-followers (organic discovery health).', c: 'Meta Graph API: GET /{ig_id}/insights?metric=reach&metric_type=total_value&breakdown=follow_type.' },
+  views_by_product_type: { t: 'Views by Content Format', d: 'Share of total account views coming from Reels, Carousels, Feed posts, and Stories.', c: 'Meta Graph API: GET /{ig_id}/insights?metric=views&metric_type=total_value&breakdown=media_product_type.' },
+  views_followers: { t: 'Follower Views (Daily)', d: 'Daily views coming from accounts that already follow you.', c: 'Meta Graph API: metric=views&breakdown=follower_type (Instagram Login / graph.instagram.com only).' },
+  views_non_followers: { t: 'Non-Follower Views (Daily)', d: 'Daily views coming from accounts that do not follow you yet.', c: 'Meta Graph API: metric=views&breakdown=follower_type (Instagram Login / graph.instagram.com only).' },
+};
+
+const DAILY_METRICS = [
+  {k:'views', label:'Views', g:'views', color:'var(--accent)'},
+  {k:'reach', label:'Reach', g:'reach_daily', color:'var(--accent2)'},
+  {k:'accounts_engaged', label:'Engaged', g:'accounts_engaged', color:'var(--teal)'},
+  {k:'total_interactions', label:'Interactions', g:'total_interactions', color:'var(--pink)'},
+  {k:'likes', label:'Likes', g:'likes', color:'var(--red)'},
+  {k:'comments', label:'Comments', g:'comments', color:'var(--amber)'},
+  {k:'shares', label:'Shares', g:'shares', color:'var(--green)'},
+  {k:'saves', label:'Saves', g:'saves', color:'var(--accent2)'},
+  {k:'replies', label:'Replies', g:'replies', color:'var(--teal)'},
+  {k:'profile_links_taps', label:'Link Taps', g:'profile_links_taps', color:'var(--amber)'},
+  {k:'follows', label:'Follows', g:'follows', color:'var(--green)'},
+  {k:'unfollows', label:'Unfollows', g:'unfollows', color:'var(--red)'},
+  {k:'follower_change', label:'Net Followers', g:'follower_change', color:'var(--accent)'},
+  {k:'followers', label:'Total Followers', g:'followers', color:'var(--teal)'},
+  {k:'views_followers', label:'Follower Views', g:'views_followers', color:'var(--pink)'},
+  {k:'views_non_followers', label:'Non-Follower Views', g:'views_non_followers', color:'var(--accent2)'},
+];
+
+/* ============================================================ State & Helpers */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const num = v => (v == null || v === '' || !isFinite(+v)) ? null : +v;
+const nf = new Intl.NumberFormat();
+const fmtN = v => v == null ? '—' : Math.abs(v) >= 1e6 ? (v/1e6).toFixed(1)+'M' : Math.abs(v) >= 1e4 ? (v/1e3).toFixed(1)+'K' : nf.format(Math.round(v));
+const fmt1 = v => v == null ? '—' : v.toFixed(1);
+const fmtPct = v => v == null ? '—' : (v * 100).toFixed(v < 0.1 && v > 0 ? 1 : 0) + '%';
+const parseTs = s => s ? new Date(String(s).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) : null;
+const tipAttr = key => {
+  const g = GLOSSARY[key];
+  if (!g) return '';
+  return `data-tip-t="${esc(g.t)}" data-tip-d="${esc(g.d)}" data-tip-c="${esc(g.c)}"`;
+};
+
+let DATA = window.IG_DATA || {};
+let EDIT = false;
+let rangeDays = +(localStorage.getItem('ig_v2_days') ?? 30);
+let activeTab = (location.hash || '').slice(1) || localStorage.getItem('ig_v2_tab') || 'overview';
+let selectedDailyMetric = localStorage.getItem('ig_v2_metric') || 'views';
+let contentFmt = 'ALL';
+let contentSearch = '';
+let contentSort = {k: 'timestamp', dir: -1};
+let dailySort = {k: 'date', dir: -1};
+
+async function loadData(){
+  try {
+    const r = await fetch('/api/data', {cache: 'no-store'});
+    if (r.ok){ DATA = await r.json(); EDIT = !!DATA.editable; }
+  } catch {}
+}
+
+function tz(){ return (DATA.settings && DATA.settings.timezone) || 'America/Los_Angeles'; }
+function fmtDate(d){
+  if (!d || isNaN(d)) return '—';
+  return d.toLocaleString(undefined, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZone: tz()});
+}
+function fmtFormat(m){
+  if (m.product_type === 'REELS') return 'Reel';
+  if (m.product_type === 'STORY') return 'Story';
+  if (m.media_type === 'CAROUSEL_ALBUM') return 'Carousel';
+  return 'Photo / Feed';
+}
+function enrichedMedia(){
+  const metaMap = DATA.metadata || {};
+  return (DATA.media || []).map(m => {
+    const meta = metaMap[m.id] || {};
+    const reach = num(m.reach);
+    const shares = num(m.shares);
+    const saved = num(m.saved);
+    const avgMs = num(m.ig_reels_avg_watch_time);
+    const lenS = num(meta.length_s);
+    const completion = (avgMs != null && lenS > 0) ? Math.min(1, (avgMs / 1000) / lenS) : null;
+    const sharesRate = (shares != null && reach > 0) ? (shares / reach) * 1000 : null;
+    const savesRate = (saved != null && reach > 0) ? (saved / reach) * 1000 : null;
+    const skip = num(m.reels_skip_rate) != null ? (num(m.reels_skip_rate) > 1 ? num(m.reels_skip_rate)/100 : num(m.reels_skip_rate)) : null;
+    return { ...m, meta, date: parseTs(m.timestamp), format: fmtFormat(m), lengthS: lenS, completion, sharesRate, savesRate, skip };
+  });
+}
+function mergedDaily(){
+  const byDate = {};
+  for (const r of (DATA.account_daily || [])) byDate[r.date] = { ...r };
+  for (const h of (DATA.history || [])){
+    byDate[h.date] = { ...(byDate[h.date] || {date: h.date}), followers: num(h.followers), following: num(h.following), posts_total: num(h.posts) };
+  }
+  const all = Object.values(byDate).sort((a,b) => a.date.localeCompare(b.date));
+  if (!rangeDays) return all;
+  const cut = new Date(Date.now() - rangeDays * 864e5).toISOString().slice(0, 10);
+  return all.filter(r => r.date >= cut);
+}
+
+/* ============================================================ Hover Tooltip Engine */
+const tipEl = $('#tip');
+function showTip(el, x, y){
+  const t = el.getAttribute('data-tip-t'), d = el.getAttribute('data-tip-d'), c = el.getAttribute('data-tip-c');
+  if (!t && !d) return;
+  tipEl.innerHTML = `${t?`<b>${esc(t)}</b>`:''}${d?`<div>${esc(d)}</div>`:''}${c?`<div class="calc"><b>How it's calculated:</b> ${esc(c)}</div>`:''}`;
+  tipEl.style.opacity = '1';
+  const rect = tipEl.getBoundingClientRect();
+  const lx = Math.min(window.innerWidth - rect.width - 12, Math.max(12, x + 14));
+  const ly = (y + rect.height + 18 > window.innerHeight) ? Math.max(12, y - rect.height - 14) : y + 14;
+  tipEl.style.left = lx + 'px';
+  tipEl.style.top = ly + 'px';
+}
+document.addEventListener('mousemove', e => {
+  const target = e.target.closest('[data-tip-t],[data-tip-d]');
+  if (target) showTip(target, e.clientX, e.clientY);
+  else tipEl.style.opacity = '0';
+});
+document.addEventListener('scroll', () => { tipEl.style.opacity = '0'; }, true);
+
+function toast(msg){
+  const el = $('#toast'); el.textContent = msg; el.style.opacity = '1';
+  clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+}
+
+/* ============================================================ SVG Helpers */
+function donutSVG(centerVal, centerLabel, slices){
+  const r = 58, C = 2 * Math.PI * r;
+  const total = slices.reduce((s, x) => s + (x.v || 0), 0);
+  let offset = 0;
+  let circles = `<circle cx="74" cy="74" r="${r}" fill="none" stroke="var(--grid)" stroke-width="14"/>`;
+  if (total > 0){
+    for (const s of slices){
+      if (!s.v) continue;
+      const len = C * (s.v / total);
+      circles += `<circle cx="74" cy="74" r="${r}" fill="none" stroke="${s.color}" stroke-width="14" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-offset}" transform="rotate(-90 74 74)"/>`;
+      offset += len;
+    }
+  }
+  return `<div class="donut"><svg width="148" height="148" viewBox="0 0 148 148">${circles}</svg><div class="donut-center"><div class="n">${esc(fmtN(centerVal))}</div><div class="l">${esc(centerLabel)}</div></div></div>`;
+}
+
+function dailyLineChartSVG(rows, metric){
+  const pts = rows.map((r, i) => ({ i, date: r.date, v: num(r[metric.k]) })).filter(p => p.v != null);
+  if (!pts.length) return `<div class="empty">No daily data recorded for <b>${esc(metric.label)}</b> in this range.</div>`;
+  const W = 900, H = 220, m = {t:16, r:18, b:30, l:46};
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const vals = pts.map(p => p.v);
+  const minV = Math.min(0, ...vals), maxV = Math.max(1, ...vals);
+  const xs = idx => m.l + (pts.length === 1 ? pw / 2 : (idx / (pts.length - 1)) * pw);
+  const ys = v => m.t + ph - ((v - minV) / (maxV - minV || 1)) * ph;
+
+  let grid = '';
+  for (let i = 0; i <= 4; i++){
+    const v = minV + (maxV - minV) * (i / 4);
+    const y = ys(v);
+    grid += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-dasharray="3,3"/>`;
+    grid += `<text x="${m.l - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${esc(fmtN(v))}</text>`;
+  }
+
+  const path = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${xs(idx).toFixed(1)},${ys(p.v).toFixed(1)}`).join(' ');
+  const area = `${path} L${xs(pts.length - 1).toFixed(1)},${ys(minV).toFixed(1)} L${xs(0).toFixed(1)},${ys(minV).toFixed(1)} Z`;
+
+  const step = Math.max(1, Math.ceil(pts.length / 8));
+  let xLabels = '';
+  pts.forEach((p, idx) => {
+    if (idx % step === 0 || idx === pts.length - 1){
+      xLabels += `<text x="${xs(idx)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(p.date.slice(5))}</text>`;
+    }
+  });
+
+  let dots = '';
+  pts.forEach((p, idx) => {
+    const cx = xs(idx).toFixed(1), cy = ys(p.v).toFixed(1);
+    dots += `<circle cx="${cx}" cy="${cy}" r="3.5" fill="${metric.color}"/>`;
+    dots += `<circle cx="${cx}" cy="${cy}" r="11" fill="transparent" data-tip-t="${esc(metric.label + ' · ' + p.date)}" data-tip-d="Value: ${esc(fmtN(p.v))}" data-tip-c="${esc(GLOSSARY[metric.g]?.c || '')}"/>`;
+  });
+
+  return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}">
+    ${grid}
+    <path d="${area}" fill="${metric.color}" opacity="0.12"/>
+    <path d="${path}" fill="none" stroke="${metric.color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+    ${xLabels}
+    ${dots}
+  </svg></div>`;
+}
+
+/* ============================================================ Header & Banners */
+function renderHeader(){
+  const p = DATA.profile || {};
+  const aw = DATA.account_window || {};
+  $('#title').textContent = p.username ? `@${p.username} — Analytics` : 'Instagram Analytics';
+  const gen = DATA.generated_at ? fmtDate(parseTs(DATA.generated_at)) : '';
+  const loginLabel = DATA.demo ? 'Demo dataset' : (aw.login_kind ? `Meta API (${aw.login_kind} login)` : 'Meta Graph API');
+  $('#subtitle').textContent = `${fmtN(p.followers_count)} followers · ${fmtN((DATA.media||[]).length)} fetched items · ${loginLabel}${gen ? ' · Updated ' + gen : ''}`;
+  if (p.profile_picture_url){ $('#avatar').src = p.profile_picture_url; $('#avatar').hidden = false; }
+  $('#refreshBtn').hidden = !EDIT || !!DATA.demo;
+
+  let b = '';
+  if (DATA.demo) b += `<div class="banner info"><b>Demo mode active.</b> Viewing synthetic data in <code>data_demo/</code>. Run <code>python3 serve.py</code> for live account data.</div>`;
+  if ((p.followers_count || 0) < 100 && !DATA.demo){
+    b += `<div class="banner warn"><b>Meta 100-Follower Gate Active (${p.followers_count || 0}/100):</b> Audience demographics (age, gender, city, country) and daily follower-change time series unlock automatically once your account reaches 100 followers. See <b>API Constraints &amp; Raw Data</b> for full details.</div>`;
+  }
+  if ((DATA.warnings || []).length){
+    b += `<details class="banner"><summary><b>${DATA.warnings.length} fetch note(s)</b> from last API sync</summary><ul style="margin:6px 0 0;padding-left:18px">${DATA.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>`;
+  }
+  $('#banners').innerHTML = b;
+}
+
+/* ============================================================ TAB 1 · Overview & Daily Trends */
+function renderOverview(){
+  const rows = mergedDaily();
+  const aw = (DATA.account_window && DATA.account_window.windows) || {};
+  const win = rangeDays === 7 ? aw['7d'] : rangeDays === 30 ? aw['30d'] : null;
+  const sumCol = k => rows.some(r => num(r[k]) != null) ? rows.reduce((s,r) => s + (num(r[k]) || 0), 0) : null;
+
+  const reachVal = win && win.reach != null ? win.reach : sumCol('reach');
+  const reachKey = win && win.reach != null ? 'reach_dedup' : 'reach_daily';
+  const reachNote = win && win.reach != null ? `Deduplicated ${rangeDays}d window` : 'Sum of daily reach';
+  const viewsVal = win && win.views != null ? win.views : sumCol('views');
+  const engVal = win && win.accounts_engaged != null ? win.accounts_engaged : sumCol('accounts_engaged');
+  const intVal = win && win.total_interactions != null ? win.total_interactions : sumCol('total_interactions');
+
+  const kpi = (label, val, gKey, meta='') => `
+    <div class="kpi" ${tipAttr(gKey)}>
+      <div class="label"><span>${esc(label)}</span><span class="qmark">?</span></div>
+      <div class="val">${esc(fmtN(val))}</div>
+      <div class="meta">${esc(meta)}</div>
+    </div>`;
+
+  // Donut 1: Reach by Follow Type (Followers vs Non-Followers)
+  const rft = win && win.reach_by_follow_type;
+  const folReach = rft ? (rft.FOLLOWER || 0) : null;
+  const nonFolReach = rft ? (rft.NON_FOLLOWER || 0) : null;
+  const rftTotal = (folReach || 0) + (nonFolReach || 0);
+  const donut1 = rft && rftTotal > 0 ? `
+    <div class="donut-wrap">
+      ${donutSVG(reachVal, 'Unique Reach', [{v:folReach, color:'var(--pink)'}, {v:nonFolReach, color:'var(--accent)'}])}
+      <div class="legend">
+        <div class="leg-row"><span class="leg-left"><i class="dot" style="background:var(--pink)"></i>Followers</span><b>${fmtN(folReach)} (${Math.round(folReach/rftTotal*100)}%)</b></div>
+        <div class="leg-row"><span class="leg-left"><i class="dot" style="background:var(--accent)"></i>Non-followers</span><b>${fmtN(nonFolReach)} (${Math.round(nonFolReach/rftTotal*100)}%)</b></div>
+        <div class="sub" style="margin-top:4px">True deduplicated unique accounts reached over ${rangeDays}d (${win.since} → ${win.until}).</div>
+      </div>
+    </div>` : `<div class="empty">Switch range to <b>7d</b> or <b>30d</b> (and click Refresh data) to view Meta's deduplicated Follower vs. Non-Follower reach split.</div>`;
+
+  // Donut 2: Views by Content Format (Reels vs Carousels vs Stories)
+  const vpt = win && win.views_by_product_type;
+  const fmtColors = {REEL:'var(--accent2)', CAROUSEL_CONTAINER:'var(--teal)', STORY:'var(--amber)', POST:'var(--pink)', FEED:'var(--pink)'};
+  const fmtNames = {REEL:'Reels', CAROUSEL_CONTAINER:'Carousels', STORY:'Stories', POST:'Feed Posts', FEED:'Feed Posts'};
+  let donut2 = `<div class="empty">Switch range to <b>7d</b> or <b>30d</b> to view Views split by content format.</div>`;
+  if (vpt && Object.keys(vpt).length){
+    const entries = Object.entries(vpt).sort((a,b) => b[1] - a[1]);
+    const tot = entries.reduce((s,[,v]) => s + v, 0);
+    donut2 = `<div class="donut-wrap">
+      ${donutSVG(viewsVal, 'Total Views', entries.map(([k,v]) => ({v, color: fmtColors[k] || 'var(--accent)'})))}
+      <div class="legend">
+        ${entries.map(([k,v]) => `<div class="leg-row"><span class="leg-left"><i class="dot" style="background:${fmtColors[k]||'var(--accent)'}"></i>${esc(fmtNames[k]||k)}</span><b>${fmtN(v)} (${tot?Math.round(v/tot*100):0}%)</b></div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  // Daily metric chart + full daily table
+  const activeMetric = DAILY_METRICS.find(m => m.k === selectedDailyMetric) || DAILY_METRICS[0];
+  const sortedDaily = [...rows].sort((a,b) => {
+    const x = dailySort.k === 'date' ? a.date : num(a[dailySort.k]);
+    const y = dailySort.k === 'date' ? b.date : num(b[dailySort.k]);
+    if (x == null) return 1; if (y == null) return -1;
+    return (x > y ? 1 : x < y ? -1 : 0) * dailySort.dir;
+  });
+
+  const dailyCols = [
+    {k:'date', l:'Date', g:'reach_daily', left:true},
+    {k:'views', l:'Views', g:'views'},
+    {k:'reach', l:'Reach', g:'reach_daily'},
+    {k:'accounts_engaged', l:'Engaged', g:'accounts_engaged'},
+    {k:'total_interactions', l:'Interactions', g:'total_interactions'},
+    {k:'likes', l:'Likes', g:'likes'},
+    {k:'comments', l:'Comments', g:'comments'},
+    {k:'shares', l:'Shares', g:'shares'},
+    {k:'saves', l:'Saves', g:'saves'},
+    {k:'replies', l:'Replies', g:'replies'},
+    {k:'profile_links_taps', l:'Link Taps', g:'profile_links_taps'},
+    {k:'follows', l:'Follows', g:'follows'},
+    {k:'unfollows', l:'Unfollows', g:'unfollows'},
+    {k:'follower_change', l:'Net Fol.', g:'follower_change'},
+    {k:'followers', l:'Total Fol.', g:'followers'},
+  ];
+
+  $('#main').innerHTML = `
+    <div class="kpis">
+      ${kpi('Accounts Reached', reachVal, reachKey, reachNote)}
+      ${kpi('Total Views', viewsVal, 'views', rangeDays ? `Last ${rangeDays} days` : 'All tracked days')}
+      ${kpi('Accounts Engaged', engVal, 'accounts_engaged', win ? `Deduplicated ${rangeDays}d` : 'Sum of daily')}
+      ${kpi('Total Interactions', intVal, 'total_interactions', 'Likes + comments + shares + saves')}
+      ${kpi('Likes', win?.likes ?? sumCol('likes'), 'likes', 'Organic likes')}
+      ${kpi('Comments', win?.comments ?? sumCol('comments'), 'comments', 'Organic comments')}
+      ${kpi('Shares', win?.shares ?? sumCol('shares'), 'shares', '#1 distribution signal')}
+      ${kpi('Saves', win?.saves ?? sumCol('saves'), 'saves', '#1 utility signal')}
+      ${kpi('Profile Link Taps', win?.profile_links_taps ?? sumCol('profile_links_taps'), 'profile_links_taps', 'Bio link clicks')}
+      ${kpi('Total Followers', (DATA.profile||{}).followers_count, 'followers', 'Current profile count')}
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <div class="card-head">
+          <div ${tipAttr('reach_by_follow_type')} style="cursor:help"><h2>Followers vs. Non-Followers (Reach) <span class="qmark">?</span></h2><div class="sub">Hover for API formula</div></div>
+        </div>
+        ${donut1}
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div ${tipAttr('views_by_product_type')} style="cursor:help"><h2>Views by Format <span class="qmark">?</span></h2><div class="sub">Reels vs. Carousels vs. Stories</div></div>
+        </div>
+        ${donut2}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div ${tipAttr(activeMetric.g)} style="cursor:help">
+          <h2>Daily Trend Graph — ${esc(activeMetric.label)} <span class="qmark">?</span></h2>
+          <div class="sub">Click any daily metric below to graph it. Hover points for exact daily values &amp; calculation method.</div>
+        </div>
+      </div>
+      <div class="pills" id="metricPills">
+        ${DAILY_METRICS.map(m => `<button class="pill" data-mk="${m.k}" aria-pressed="${m.k === activeMetric.k}" ${tipAttr(m.g)}>${esc(m.label)}</button>`).join('')}
+      </div>
+      ${dailyLineChartSVG(rows, activeMetric)}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div><h2>Daily Metrics Table (${sortedDaily.length} days)</h2><div class="sub">Every daily metric returned by the API + daily follower history. Click column headers to sort; hover headers for definitions.</div></div>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr>${dailyCols.map(c => `<th class="${c.left?'l':''}" data-dsort="${c.k}" ${tipAttr(c.g)}>${esc(c.l)}${dailySort.k===c.k?(dailySort.dir>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${sortedDaily.map(r => `<tr>${dailyCols.map(c => `<td class="${c.left?'l':''}">${c.k==='date'?esc(r.date):fmtN(num(r[c.k]))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${dailyCols.length}" class="empty">No daily records in range.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  document.querySelectorAll('#metricPills button').forEach(b => b.onclick = () => {
+    selectedDailyMetric = b.dataset.mk;
+    localStorage.setItem('ig_v2_metric', selectedDailyMetric);
+    renderOverview();
+  });
+  document.querySelectorAll('[data-dsort]').forEach(th => th.onclick = () => {
+    const k = th.dataset.dsort;
+    if (dailySort.k === k) dailySort.dir *= -1; else { dailySort.k = k; dailySort.dir = -1; }
+    renderOverview();
+  });
+}
+
+/* ============================================================ TAB 2 · All Content */
+function renderContent(){
+  const all = enrichedMedia();
+  const q = contentSearch.toLowerCase();
+  const filtered = all.filter(p => {
+    if (contentFmt === 'REELS' && p.product_type !== 'REELS') return false;
+    if (contentFmt === 'CAROUSEL' && p.media_type !== 'CAROUSEL_ALBUM') return false;
+    if (contentFmt === 'FEED' && (p.product_type !== 'FEED' || p.media_type === 'CAROUSEL_ALBUM')) return false;
+    if (contentFmt === 'STORY' && p.product_type !== 'STORY') return false;
+    if (q && ![p.caption, p.shortcode, p.format, p.meta.pillar, p.meta.hook_category, p.meta.notes].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const cols = [
+    {k:'timestamp', l:'Date', left:true, v:p=>p.timestamp||'', f:p=>esc(fmtDate(p.date))},
+    {k:'format', l:'Format', left:true, v:p=>p.format, f:p=>`<span class="badge fmt">${esc(p.format)}</span>`},
+    {k:'views', l:'Views', g:'views', v:p=>num(p.views), f:p=>fmtN(num(p.views))},
+    {k:'reach', l:'Reach', g:'reach_daily', v:p=>num(p.reach), f:p=>fmtN(num(p.reach))},
+    {k:'likes', l:'Likes', g:'likes', v:p=>num(p.likes), f:p=>fmtN(num(p.likes))},
+    {k:'comments', l:'Comments', g:'comments', v:p=>num(p.comments), f:p=>fmtN(num(p.comments))},
+    {k:'shares', l:'Shares', g:'shares', v:p=>num(p.shares), f:p=>fmtN(num(p.shares))},
+    {k:'saved', l:'Saves', g:'saves', v:p=>num(p.saved), f:p=>fmtN(num(p.saved))},
+    {k:'reposts', l:'Reposts', g:'reposts', v:p=>num(p.reposts), f:p=>fmtN(num(p.reposts))},
+    {k:'total_interactions', l:'Interactions', g:'total_interactions', v:p=>num(p.total_interactions), f:p=>fmtN(num(p.total_interactions))},
+    {k:'profile_visits', l:'Profile Visits', g:'profile_visits', v:p=>num(p.profile_visits), f:p=>fmtN(num(p.profile_visits))},
+    {k:'follows', l:'Follows', g:'follows', v:p=>num(p.follows), f:p=>fmtN(num(p.follows))},
+    {k:'avg_watch', l:'Avg Watch', g:'avg_watch', v:p=>num(p.ig_reels_avg_watch_time), f:p=>num(p.ig_reels_avg_watch_time)!=null?(p.ig_reels_avg_watch_time/1000).toFixed(1)+'s':'—'},
+    {k:'completion', l:'Est. Compl.', g:'completion', v:p=>p.completion, f:p=>p.completion!=null?fmtPct(p.completion):(p.product_type==='REELS'?'<span class="sub">set len</span>':'—')},
+    {k:'skip', l:'Skip 3s', g:'skip_rate', v:p=>p.skip, f:p=>p.skip!=null?fmtPct(p.skip):'—'},
+    {k:'sharesRate', l:'Shares/1K', g:'shares_rate', v:p=>p.sharesRate, f:p=>fmt1(p.sharesRate)},
+    {k:'savesRate', l:'Saves/1K', g:'saves_rate', v:p=>p.savesRate, f:p=>fmt1(p.savesRate)},
+    {k:'caption', l:'Caption', left:true, v:p=>p.caption||'', f:p=>`<div class="cap" title="${esc(p.caption||'')}">${esc(p.caption||p.shortcode||p.id)}</div>`},
+  ];
+
+  const colDef = cols.find(c => c.k === contentSort.k) || cols[0];
+  filtered.sort((a,b) => {
+    const x = colDef.v(a), y = colDef.v(b);
+    if (x == null || x === '') return 1; if (y == null || y === '') return -1;
+    return (x > y ? 1 : x < y ? -1 : 0) * contentSort.dir;
+  });
+
+  const fmts = [['ALL','All formats'],['REELS','Reels'],['CAROUSEL','Carousels'],['FEED','Photos / Feed'],['STORY','Stories']];
+  $('#main').innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>All Content (${filtered.length} of ${all.length})</h2>
+          <div class="sub">Includes Reels, Carousels, Feed posts, and cached Stories. Click any row to inspect all metrics &amp; edit metadata (used by the Analytics Agent). Hover column headers for formulas.</div>
+        </div>
+        <button class="btn" id="csvBtn">Download CSV</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">
+        <div class="pills" style="margin:0" id="fmtPills">
+          ${fmts.map(([k,l]) => `<button class="pill" data-fk="${k}" aria-pressed="${contentFmt===k}">${esc(l)}</button>`).join('')}
+        </div>
+        <input id="cSearch" type="search" value="${esc(contentSearch)}" placeholder="Search captions, pillars, hooks…" style="margin-left:auto;min-width:220px;padding:6px 10px;border-radius:9px;border:1px solid var(--grid);background:var(--bg);color:var(--ink);font:inherit;font-size:13px">
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="l"></th>${cols.map(c => `<th class="${c.left?'l':''}" data-csort="${c.k}" ${c.g?tipAttr(c.g):''}>${esc(c.l)}${contentSort.k===c.k?(contentSort.dir>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${filtered.map(p => `<tr class="click" data-pid="${esc(p.id)}"><td class="l">${p.thumbnail?`<img class="thumb" src="${esc(p.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<span class="thumb"></span>'}</td>${cols.map(c => `<td class="${c.left?'l':''}">${c.f(p)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length+1}" class="empty">No content matches this filter.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  document.querySelectorAll('#fmtPills button').forEach(b => b.onclick = () => { contentFmt = b.dataset.fk; renderContent(); });
+  $('#cSearch').oninput = e => { contentSearch = e.target.value; const pos = e.target.selectionStart; renderContent(); const i = $('#cSearch'); i.focus(); i.setSelectionRange(pos, pos); };
+  document.querySelectorAll('[data-csort]').forEach(th => th.onclick = () => {
+    const k = th.dataset.csort;
+    if (contentSort.k === k) contentSort.dir *= -1; else { contentSort.k = k; contentSort.dir = -1; }
+    renderContent();
+  });
+  document.querySelectorAll('tr[data-pid]').forEach(tr => tr.onclick = () => openPostDrawer(tr.dataset.pid));
+  $('#csvBtn').onclick = () => {
+    const head = ['timestamp','format','permalink','views','reach','likes','comments','shares','saved','reposts','total_interactions','profile_visits','follows','avg_watch_ms','reels_skip_rate','est_completion','shares_per_1k','saves_per_1k','caption'];
+    const csv = [head, ...filtered.map(p => [p.timestamp,p.format,p.permalink,p.views,p.reach,p.likes,p.comments,p.shares,p.saved,p.reposts,p.total_interactions,p.profile_visits,p.follows,p.ig_reels_avg_watch_time,p.reels_skip_rate,p.completion?.toFixed(3),p.sharesRate?.toFixed(2),p.savesRate?.toFixed(2),(p.caption||'').replace(/\s+/g,' ')])].map(r => r.map(v => '"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download = 'instagram_content.csv'; a.click();
+  };
+}
+
+function openPostDrawer(id){
+  const p = enrichedMedia().find(x => x.id === id); if (!p) return;
+  const m = p.meta || {};
+  const field = (k, label, ph='', type='text') => `<div class="field"><label>${esc(label)}</label><input data-k="${k}" type="${type}" value="${esc(m[k] ?? '')}" placeholder="${esc(ph)}" ${!EDIT?'disabled':''}></div>`;
+  $('#drawerTitle').textContent = `${p.format} · ${p.shortcode || p.id}`;
+  $('#drawerBody').innerHTML = `
+    <div style="display:flex;gap:12px;margin-bottom:14px">
+      ${p.thumbnail?`<img src="${esc(p.thumbnail)}" style="width:64px;height:84px;object-fit:cover;border-radius:10px" referrerpolicy="no-referrer">`:''}
+      <div>
+        <div class="sub">${esc(fmtDate(p.date))} · ${p.permalink?`<a href="${esc(p.permalink)}" target="_blank" rel="noopener">Open on Instagram ↗</a>`:''}</div>
+        <div style="font-size:12.5px;margin-top:4px">${esc((p.caption||'No caption').slice(0,180))}</div>
+      </div>
+    </div>
+    <div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
+      <div class="kpi" ${tipAttr('views')}><div class="label">Views</div><div class="val" style="font-size:18px">${fmtN(num(p.views))}</div></div>
+      <div class="kpi" ${tipAttr('reach_daily')}><div class="label">Reach</div><div class="val" style="font-size:18px">${fmtN(num(p.reach))}</div></div>
+      <div class="kpi" ${tipAttr('reposts')}><div class="label">Reposts</div><div class="val" style="font-size:18px">${fmtN(num(p.reposts))}</div></div>
+      <div class="kpi" ${tipAttr('likes')}><div class="label">Likes</div><div class="val" style="font-size:18px">${fmtN(num(p.likes))}</div></div>
+      <div class="kpi" ${tipAttr('shares')}><div class="label">Shares</div><div class="val" style="font-size:18px">${fmtN(num(p.shares))}</div></div>
+      <div class="kpi" ${tipAttr('saves')}><div class="label">Saves</div><div class="val" style="font-size:18px">${fmtN(num(p.saved))}</div></div>
+    </div>
+    <h3 style="margin:12px 0 8px;font-size:13.5px">Post Metadata (Used by Analytics Agent)</h3>
+    <div class="frow">
+      ${field('length_s', 'Reel length (seconds)', 'e.g. 45', 'number')}
+      ${field('pillar', 'Content pillar', 'e.g. Hidden Brand Lore')}
+    </div>
+    <div class="frow">
+      ${field('clothing_type', 'Clothing type', 'e.g. Footwear, Outerwear')}
+      ${field('event_type', 'Event type', 'e.g. NBA Tunnel')}
+    </div>
+    <div class="frow">
+      ${field('event_location', 'Event location', 'e.g. Los Angeles, Tokyo')}
+      ${field('featured_person', 'Featured person', 'e.g. Devin Booker')}
+    </div>
+    <div class="frow">
+      ${field('hook_category', 'Visual hook category', 'e.g. Toothpick shift + bold take')}
+      ${field('text_hook', 'On-screen text hook', 'e.g. Clout is rented')}
+    </div>
+    <div class="frow">
+      ${field('cta', 'Call to action', 'e.g. Save the blueprint')}
+      ${field('audio', 'Audio style', 'e.g. Deadpan studio voiceover')}
+    </div>
+    ${field('prompt_ref', 'Production pack file (prompt_ref)', 'content-marketing-workspace/...md')}
+    <div class="field"><label>Notes</label><textarea data-k="notes" ${!EDIT?'disabled':''}>${esc(m.notes || '')}</textarea></div>
+  `;
+  $('#drawerFoot').innerHTML = EDIT ? `<button class="btn" id="dCancel">Cancel</button><button class="btn primary" id="dSave">Save metadata</button>` : `<button class="btn" id="dCancel">Close</button>`;
+  $('#scrim').hidden = false; $('#drawer').hidden = false;
+  $('#dCancel').onclick = closeDrawer;
+  if ($('#dSave')) $('#dSave').onclick = async () => {
+    const fields = {};
+    $('#drawerBody').querySelectorAll('[data-k]').forEach(el => { fields[el.dataset.k] = el.value.trim() === '' ? null : el.value.trim(); });
+    try {
+      const r = await fetch('/api/metadata', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, fields})});
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'Save failed');
+      DATA.metadata[id] = j.metadata[id] || {};
+      closeDrawer(); render(); toast('Metadata saved');
+    } catch (err){ toast(err.message); }
+  };
+}
+function closeDrawer(){ $('#scrim').hidden = true; $('#drawer').hidden = true; }
+$('#drawerClose').onclick = closeDrawer;
+$('#scrim').onclick = closeDrawer;
+
+/* ============================================================ TAB 3 · Audience & Breakdowns */
+function renderAudience(){
+  const aw = (DATA.account_window && DATA.account_window.windows) || {};
+  const demo = DATA.demographics || {};
+  const folCount = (DATA.profile || {}).followers_count || 0;
+
+  const renderMapBars = (title, gKey, map) => {
+    if (!map || !Object.keys(map).length) return `<div class="card"><div class="card-head"><div ${tipAttr(gKey)} style="cursor:help"><h2>${esc(title)} <span class="qmark">?</span></h2></div></div><div class="empty">No data returned for this breakdown yet.</div></div>`;
+    const entries = Object.entries(map).sort((a,b) => b[1] - a[1]);
+    const tot = entries.reduce((s,[,v]) => s + v, 0) || 1;
+    return `<div class="card">
+      <div class="card-head"><div ${tipAttr(gKey)} style="cursor:help"><h2>${esc(title)} <span class="qmark">?</span></h2><div class="sub">Total: ${fmtN(tot)}</div></div></div>
+      ${entries.map(([k,v]) => `<div class="bar-row"><div class="top"><span>${esc(k)}</span><b>${fmtN(v)} (${(v/tot*100).toFixed(1)}%)</b></div><div class="bar-track"><div class="bar-fill" style="width:${(v/tot*100).toFixed(1)}%"></div></div></div>`).join('')}
+    </div>`;
+  };
+
+  let demoHtml = '';
+  const segKeys = Object.keys(demo).filter(k => demo[k] && Object.keys(demo[k]).length);
+  if (segKeys.length){
+    demoHtml = segKeys.map(sk => {
+      const seg = demo[sk];
+      return `<div class="card"><div class="card-head"><h2>${esc(sk.replace(/_/g,' '))}</h2></div><div class="grid g2">
+        ${Object.entries(seg).map(([dim, mp]) => {
+          const ents = Object.entries(mp || {}).sort((a,b) => b[1] - a[1]).slice(0, 8);
+          const tot = ents.reduce((s,[,v]) => s + v, 0) || 1;
+          return `<div><h3 style="margin:0 0 8px;font-size:13px;text-transform:capitalize">${esc(dim)}</h3>${ents.map(([k,v]) => `<div class="bar-row"><div class="top"><span>${esc(k)}</span><b>${fmtN(v)} (${(v/tot*100).toFixed(1)}%)</b></div><div class="bar-track"><div class="bar-fill" style="width:${(v/tot*100).toFixed(1)}%"></div></div></div>`).join('')}</div>`;
+        }).join('')}
+      </div></div>`;
+    }).join('');
+  } else {
+    const pct = Math.min(100, Math.round(folCount / 100 * 100));
+    demoHtml = `<div class="card">
+      <div class="card-head"><div><h2>Audience Demographics (Age, Gender, Country, City)</h2><div class="sub">Meta unlocks follower, engaged, and reached demographics at 100 followers.</div></div><span class="badge lock">Locked (${folCount}/100 followers)</span></div>
+      <div class="bar-row"><div class="top"><span>Progress to 100-follower unlock</span><b>${folCount} / 100 (${pct}%)</b></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:var(--amber)"></div></div></div>
+    </div>`;
+  }
+
+  $('#main').innerHTML = `
+    <div class="grid g2">
+      ${renderMapBars('30-Day Reach: Followers vs. Non-Followers', 'reach_by_follow_type', aw['30d']?.reach_by_follow_type)}
+      ${renderMapBars('7-Day Reach: Followers vs. Non-Followers', 'reach_by_follow_type', aw['7d']?.reach_by_follow_type)}
+      ${renderMapBars('30-Day Views by Content Format', 'views_by_product_type', aw['30d']?.views_by_product_type)}
+      ${renderMapBars('30-Day Reach by Content Format', 'reach_by_product_type', aw['30d']?.reach_by_product_type)}
+    </div>
+    ${demoHtml}
+  `;
+}
+
+/* ============================================================ TAB 4 · API Constraints & Raw Data */
+function renderConstraints(){
+  const p = DATA.profile || {};
+  const aw = DATA.account_window || {};
+  const fol = p.followers_count || 0;
+  const isUnified = !DATA.demo && (aw.api_host || '').includes('facebook.com');
+
+  const constraints = [
+    {
+      name: 'Audience Demographics (Age, Gender, Country, City)',
+      status: fol >= 100 ? ['Active','ok'] : [`Locked (${fol}/100 followers)`,'lock'],
+      why: 'Meta Graph API enforces a strict 100-follower minimum on follower_demographics, engaged_audience_demographics, and reached_audience_demographics. Returns empty below 100 followers.'
+    },
+    {
+      name: 'Daily Net Follower Time Series (follower_count)',
+      status: fol >= 100 ? ['Active','ok'] : [`Locked (${fol}/100 followers)`,'lock'],
+      why: 'Meta restricts daily follower_count time-series insights to accounts with >= 100 followers. Total follower snapshots are still tracked daily via history.csv.'
+    },
+    {
+      name: 'Account Views by Follower Type (views + breakdown=follower_type)',
+      status: isUnified ? ['Blocked on Unified Login','lock'] : ['Available on Instagram Login','ok'],
+      why: 'Meta restricts breakdown=follower_type on the views metric on graph.facebook.com (Unified Login). Workaround already active: reach + breakdown=follow_type works on Unified Login and is shown in Overview & Audience tabs.'
+    },
+    {
+      name: 'Stories Insights (24-Hour Expiration & <5 Viewers Gate)',
+      status: ['Platform Rule','lock'],
+      why: 'Meta only serves active Stories (<24h old) via /{ig_id}/stories, and rejects insights on Stories with fewer than 5 viewers (API error #10). Previously fetched Stories remain cached locally.'
+    },
+    {
+      name: 'Carousel Slide-Level Insights',
+      status: ['Container-Level Only','lock'],
+      why: 'Meta Graph API does not return per-slide insights for individual children inside a CAROUSEL_ALBUM — only aggregate totals on the parent Carousel container.'
+    },
+    {
+      name: '48-Hour Processing Lag & Rolling 30d/90d Windows',
+      status: ['Platform Rule','lock'],
+      why: 'Meta documents up to a 48-hour lag on Insights processing. Account-level daily insights max out at a rolling 90-day window (media insights retained 2 years).'
+    },
+    {
+      name: 'Second-by-Second Reels Retention Curve & Per-Post Traffic Sources',
+      status: ['Mobile App Only (No Official API)','no'],
+      why: 'Meta does not expose second-by-second retention graphs, per-post Views by Source (Explore vs. Feed vs. Reels tab), or per-post Follower vs. Non-Follower splits on ANY official API.'
+    },
+  ];
+
+  const rawBlock = (title, obj) => `<details class="raw"><summary>${esc(title)}</summary><pre>${esc(JSON.stringify(obj, null, 2))}</pre></details>`;
+
+  $('#main').innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <div><h2>Meta Graph API Constraints &amp; Live Data Status</h2><div class="sub">Exact reasons why certain metrics are locked, delayed, or unavailable on Meta's official API.</div></div>
+        <button class="btn" id="dlJsonBtn">Download Full JSON</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="l">Dataset / Metric</th><th class="l">Live Status</th><th class="l">Official Meta API Constraint</th></tr></thead>
+          <tbody>
+            ${constraints.map(c => `<tr><td class="l"><b>${esc(c.name)}</b></td><td class="l"><span class="badge ${c.status[1]}">${esc(c.status[0])}</span></td><td class="l" style="white-space:normal;min-width:340px">${esc(c.why)}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div><h2>Raw API Payload Explorer</h2><div class="sub">Complete JSON currently stored in instagram_dashboard/data/ and served to the Analytics Agent.</div></div></div>
+      ${rawBlock('profile', p)}
+      ${rawBlock('account_window (deduplicated 7d & 30d totals + breakdowns)', aw)}
+      ${rawBlock(`media (${(DATA.media||[]).length} items)`, DATA.media || [])}
+      ${rawBlock(`account_daily (${(DATA.account_daily||[]).length} days)`, DATA.account_daily || [])}
+      ${rawBlock(`history (${(DATA.history||[]).length} snapshots)`, DATA.history || [])}
+      ${rawBlock('demographics', DATA.demographics || {})}
+      ${rawBlock(`metadata (${Object.keys(DATA.metadata||{}).length} tagged posts)`, DATA.metadata || {})}
+      ${rawBlock(`experiments (${(DATA.experiments||[]).length})`, DATA.experiments || [])}
+      ${rawBlock(`snapshots (${Object.keys(DATA.snapshots||{}).length} Reels tracked)`, DATA.snapshots || {})}
+    </div>
+  `;
+
+  $('#dlJsonBtn').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(DATA, null, 2)], {type:'application/json'}));
+    a.download = `instagram_all_data_${p.username || 'account'}.json`;
+    a.click();
+  };
+}
+
+/* ============================================================ Routing & Boot */
+const ROUTES = {overview: renderOverview, content: renderContent, audience: renderAudience, constraints: renderConstraints};
+function go(t){
+  activeTab = ROUTES[t] ? t : 'overview';
+  localStorage.setItem('ig_v2_tab', activeTab);
+  if (location.hash !== '#' + activeTab) history.replaceState(null, '', '#' + activeTab);
+  render();
+}
+function render(){
+  renderHeader();
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === activeTab));
+  document.querySelectorAll('#range button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.d === rangeDays));
+  ROUTES[activeTab]();
+}
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
+document.querySelectorAll('#range button').forEach(b => b.onclick = () => { rangeDays = +b.dataset.d; localStorage.setItem('ig_v2_days', rangeDays); render(); });
+window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (ROUTES[t] && t !== activeTab) go(t); });
+$('#refreshBtn').onclick = async () => {
+  const b = $('#refreshBtn'); b.disabled = true; b.textContent = 'Refreshing…';
+  try {
+    const r = await fetch('/api/refresh', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode:'full'})});
+    const j = await r.json();
+    await loadData(); render();
+    toast(j.ok ? 'Live Instagram data refreshed' : 'Refresh completed with notes');
+  } catch (err){ toast('Refresh failed: ' + err.message); }
+  finally { b.disabled = false; b.textContent = 'Refresh data'; }
+};
+
+await loadData();
+go(activeTab);
+})();
+</script>
+</body>
+</html>
