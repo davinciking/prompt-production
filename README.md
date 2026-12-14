@@ -10,26 +10,26 @@ The workspace implements the **Ace Social Media Content System**:
 
 ```mermaid
 flowchart LR
-    Researcher["1. Researcher Agent\n(.agents/agents/researcher-agent.md)"] -->|"Scrapes & Ingests"| DB[("Knowledge Store\n(research.db)")]
+    TopicScout["1. Topic Scout Agent\n(.agents/agents/topic-scout-agent.md)"] -->|"Scrapes & Ingests"| DB[("Knowledge Store\n(research.db)")]
     DB <-->|"Queries & Reads Sources"| RAG["2. RAG Agent\n(.agents/agents/rag-agent.md)"]
     IG[("Instagram Dashboard\n(instagram_dashboard/data)")] <-->|"Statistically Gated Queries"| Analytics["5. Analytics Agent\n(.agents/agents/analytics-agent.md)"]
-    RAG -->|"High-Level Topic Scan"| Strategist["3. Content Strategist Agent\n(.agents/agents/content-strategist-agent.md)"]
-    Analytics -->|"Topic & Pillar Performance\n(SIGNIFICANT only)"| Strategist
-    Strategist -->|"Idea Scorecard & 1-Para Brief"| Writer["4. Content Writer Agent\n(.agents/agents/content-writer-agent.md)"]
-    RAG -->|"Deep-Dive Facts, Specs & URLs"| Writer
-    Analytics -->|"Post Style, Hooks & Retention\n(SIGNIFICANT only)"| Writer
-    Writer -->|"Publishes"| Deliverables["Ready-to-Publish Packs\n(content-marketing-workspace/*.md)"]
+    RAG -->|"High-Level Topic Scan"| TopicSelector["3. Topic Selector Agent\n(.agents/agents/topic-selector-agent.md)"]
+    Analytics -->|"Topic & Pillar Performance\n(SIGNIFICANT only)"| TopicSelector
+    TopicSelector -->|"Idea Scorecard & 1-Para Brief"| CreativeCopy["4. Creative-Design-Copywriter Agent\n(.agents/agents/creative-design-copywriter-agent.md)"]
+    RAG -->|"Deep-Dive Facts, Specs & URLs"| CreativeCopy
+    Analytics -->|"Post Style, Hooks & Retention\n(SIGNIFICANT only)"| CreativeCopy
+    CreativeCopy -->|"Publishes"| Deliverables["Ready-to-Publish Packs\n(content-marketing-workspace/*.md)"]
 ```
 
 ---
 
 ## Active Agent Roster
 
-1. **`researcher-agent`**: Searches the web and social media (Reddit, Google News RSS, Bluesky, Mastodon, Hacker News), extracts canonical source URLs, and persists structured intelligence into `content-marketing-workspace/research.db`.
+1. **`topic-scout-agent`**: Searches the web and social media (Reddit, Google News RSS, Bluesky, Mastodon, Hacker News), extracts canonical source URLs, and persists structured intelligence into `content-marketing-workspace/research.db`.
 2. **`rag-agent`**: Executes full-text search (FTS5) queries against `research.db` and reads the full material directly from source URLs (`research_db.py read-source`), providing verified intelligence, product details, and reference images to other agents.
-3. **`content-strategist`** *(Creative Director)*: Imports `Ace Taste.md`, queries the RAG Agent for broad topic clusters and the Analytics Agent (`--mode strategist`) for statistically significant topic/pillar performance, grades 2–3 candidate concepts on Ace's 4-pillar rubric (/40 pts), and outputs an **Idea Pitch & Scorecard** with a 1-paragraph brief for the winner. Does not write scripts or hooks.
-4. **`content-writer`** *(Lead Copywriter)*: Imports `Ace Character Bible v2.0.md` and `Ace Taste.md`, queries the RAG Agent for deep-dive facts/specs/images/products and the Analytics Agent (`--mode writer`) for statistically significant post-style/hook/CTA/length winners, and writes 100% of the creative production pack (4-column video scripts with `[Subject Anchor: Ace]` and Google Flow prompts, 8-slide carousels, Story funnels, Social SEO captions, clickable citations, and Visual & Product Reference Appendix).
-5. **`analytics-agent`** *(Performance & Experimentation Analyst)*: Sole manager of `instagram_dashboard/` data via `analytics_query.py`. Delivers topic-only performance to the Strategist and post-style/hook/retention performance to the Writer, strictly gated by sample-size and `>= 95%` bootstrap significance thresholds (`2,000` resamples).
+3. **`topic-selector-agent`** *(Topic Selection)*: Imports `Ace Taste.md`, queries the RAG Agent for broad topic clusters and the Analytics Agent (`--mode strategist`) for statistically significant topic/pillar performance, grades 2–3 candidate concepts on Ace's 4-pillar rubric (/40 pts), and outputs an **Idea Pitch & Scorecard** with a 1-paragraph brief for the winner. Does not write scripts or hooks.
+4. **`creative-design-copywriter`** *(Visual Direction & Copywriting)*: Imports `Ace Character Bible v2.0.md` and `Ace Taste.md`, queries the RAG Agent for deep-dive facts/specs/images/products and the Analytics Agent (`--mode writer`) for statistically significant post-style/hook/CTA/length winners, and writes 100% of the creative production pack (4-column video scripts with `[Subject Anchor: Ace]` and Google Flow prompts, 8-slide carousels, Story funnels, Social SEO captions, clickable citations, and Visual & Product Reference Appendix).
+5. **`analytics-agent`** *(Performance & Experimentation Analyst)*: Sole manager of `instagram_dashboard/` data via `analytics_query.py`. Delivers topic-only performance to the Topic Selector Agent and post-style/hook/retention performance to the Creative-Design-Copywriter Agent, strictly gated by sample-size and `>= 95%` bootstrap significance thresholds (`2,000` resamples).
 
 ---
 
@@ -41,10 +41,10 @@ prompt-production/
 ├── Ace Social Media Content System Diagram-2.png      # Official system architecture diagram
 ├── .agents/                                            # Root Antigravity customizations (auto-loaded)
 │   ├── agents/
-│   │   ├── researcher-agent.md                         # Web/social search & ingestion agent
+│   │   ├── topic-scout-agent.md                        # Web/social search & ingestion agent
 │   │   ├── rag-agent.md                                # Database retrieval & source URL reading agent
-│   │   ├── content-strategist-agent.md                 # Concept ideation & grading scorecard agent
-│   │   └── content-writer-agent.md                     # Script, carousel & Google Flow production agent
+│   │   ├── topic-selector-agent.md                     # Concept ideation & grading scorecard agent
+│   │   └── creative-design-copywriter-agent.md         # Script, carousel & Google Flow production agent
 │   ├── rules/
 │   │   └── AGENTS.md                                   # System rules & synthesis standards
 │   └── skills/

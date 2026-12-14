@@ -1,7 +1,7 @@
 # Ace Taste
 
 > **Single Source of Truth** for Ace's aesthetic philosophy, cultural standards, brand benchmarks, proportion rules, and 4-pillar content scoring rubric.  
-> Imported by: `content-strategist`, `content-writer`.
+> Imported by: `topic-selector-agent`, `creative-design-copywriter`.
 
 ---
 
@@ -15,7 +15,7 @@
 
 ## 2. Ace's 4-Pillar Content Scoring Rubric (/40 Points)
 
-Used by the **Content Strategist** to evaluate and rank candidate content concepts (1–10 scale per pillar):
+Used by the **Topic Selector Agent** to evaluate and rank candidate content concepts (1–10 scale per pillar):
 
 1. **Streetwear Credibility & Lore (1–10):** Does this align with Ace's perspective as a 31-year-old Atlanta-to-LA streetwear curator and menswear archivist? Does it celebrate craft, silhouette, or authentic athlete/subculture history?
 2. **Anti-Logomania & Substance (1–10):** Does it reject loud corporate hype and fast-fashion branding in favor of textile weight, natural patina, construction quality, or genuine lifestyle?
