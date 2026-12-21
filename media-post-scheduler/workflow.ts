@@ -186,6 +186,45 @@ function parseListField(raw: string): string[] {
     .filter((item) => item.length > 0);
 }
 
+function normalizeMediaUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return trimmed;
+
+  // Google Drive file link: https://drive.google.com/file/d/<FILE_ID>/view?...
+  const driveFileMatch = trimmed.match(
+    /^https?:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i,
+  );
+  if (driveFileMatch) {
+    return `https://drive.google.com/uc?export=download&id=${driveFileMatch[1]}`;
+  }
+
+  // Google Drive open/uc/thumbnail link with ?id=<FILE_ID>
+  if (/^https?:\/\/drive\.google\.com\/(?:open|uc|thumbnail)\b/i.test(trimmed)) {
+    const idMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/i);
+    if (idMatch) {
+      return `https://drive.google.com/uc?export=download&id=${idMatch[1]}`;
+    }
+  }
+
+  // Google Drive usercontent direct link already works as-is
+  if (/^https?:\/\/drive\.usercontent\.google\.com\//i.test(trimmed)) {
+    return trimmed;
+  }
+
+  // Dropbox share link: swap dl=0 -> dl=1 (or append dl=1)
+  if (/^https?:\/\/(?:www\.)?dropbox\.com\//i.test(trimmed)) {
+    if (/[?&]dl=0\b/i.test(trimmed)) {
+      return trimmed.replace(/([?&])dl=0\b/i, "$1dl=1");
+    }
+    if (!/[?&](?:dl|raw)=1\b/i.test(trimmed)) {
+      const sep = trimmed.includes("?") ? "&" : "?";
+      return `${trimmed}${sep}dl=1`;
+    }
+  }
+
+  return trimmed;
+}
+
 function extractResultId(data: unknown[] | undefined): string {
   const first = data?.[0];
   if (first && typeof first === "object") {
@@ -306,7 +345,9 @@ const workflow = defineDurable({
       const platformRaw = (rowData.COL$B ?? "Both").trim().toLowerCase();
       const postTypeRaw = (rowData.COL$C ?? "Photo").trim().toLowerCase();
       const caption = (rowData.COL$D ?? "").trim();
-      const mediaUrls = parseListField(rowData.COL$E ?? "");
+      const mediaUrls = parseListField(rowData.COL$E ?? "").map(
+        normalizeMediaUrl,
+      );
       const linkUrl = (rowData.COL$F ?? "").trim();
       const videoTitle = (rowData.COL$G ?? "").trim();
       const igLocation = (rowData.COL$H ?? "").trim();

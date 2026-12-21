@@ -23,7 +23,7 @@ Hosted Zapier Durable TypeScript workflow (`workflow.ts`) that checks a Google S
 | B | `Platform` | `Both`, `Facebook`, or `Instagram` |
 | C | `Post Type` | `Photo`, `Carousel`, `Video / Reel`, or `Text / Link` |
 | D | `Caption / Message` | Main post text / caption |
-| E | `Media URLs` | Public `https://` URL(s); comma- or newline-separated for Carousels |
+| E | `Media URLs` | Public `https://` URL(s); paste standard Google Drive `Copy link` URLs directly (auto-converted to direct download URLs) or Dropbox/CDN links; comma- or newline-separated for Carousels |
 | F | `Link URL (FB)` | Optional link URL for Facebook posts |
 | G | `Video Title (FB)` | Optional title for Facebook video posts |
 | H | `IG Location` | Optional location name for Instagram posts |
