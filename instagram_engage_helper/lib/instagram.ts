@@ -1,0 +1,371 @@
+import crypto from "node:crypto";
+import type { AppConfig } from "./config.js";
+import type {
+  AccountSource,
+  EngageStore,
+  PostSourceType,
+  QueuedPost,
+  Relationship,
+} from "./store.js";
+
+export const DEFAULT_HASHTAGS = [
+  "menswear",
+  "streetwear",
+  "selvedgedenim",
+  "workwear",
+  "fitcheck",
+];
+
+export function cleanUsername(handle: string): string {
+  return handle.trim().replace(/^@+/, "").toLowerCase();
+}
+
+export function cleanTag(tag: string): string {
+  return tag.trim().replace(/^#+/, "").replace(/[^a-zA-Z0-9_]/g, "").toLowerCase();
+}
+
+async function igGet(
+  config: AppConfig,
+  path: string,
+  params: Record<string, string | number>
+): Promise<{ status: number; data: Record<string, any> }> {
+  if (!config.igAccessToken) {
+    throw new Error("IG_ACCESS_TOKEN is not configured in environment variables.");
+  }
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    qs.set(k, String(v));
+  }
+  qs.set("access_token", config.igAccessToken);
+  const url = `${config.igApiHost}/${config.igApiVersion}/${path.replace(/^\/+/, "")}?${qs.toString()}`;
+  const res = await fetch(url, {
+    headers: { "User-Agent": "AceEngageCopilot/1.0" },
+  });
+  let data: Record<string, any> = {};
+  try {
+    data = (await res.json()) as Record<string, any>;
+  } catch {
+    data = { error: { message: `HTTP ${res.status}` } };
+  }
+  return { status: res.status, data };
+}
+
+export async function addWatchedAccount(
+  store: EngageStore,
+  username: string,
+  relationship: Relationship = "non_follower",
+  source: AccountSource = "manual",
+  note = ""
+): Promise<boolean> {
+  const u = cleanUsername(username);
+  if (!u) return false;
+  const existing = await store.getAccount(u);
+  if (existing) {
+    if (note && !existing.note) {
+      existing.note = note;
+      await store.saveAccount(existing);
+    }
+    return false;
+  }
+  await store.saveAccount({
+    username: u,
+    relationship,
+    source,
+    isBusinessCreator: null,
+    followersCount: null,
+    note,
+    addedAt: new Date().toISOString(),
+    lastFetchedAt: null,
+    lastError: "",
+  });
+  return true;
+}
+
+export async function addWatchedHashtag(store: EngageStore, tag: string): Promise<boolean> {
+  const t = cleanTag(tag);
+  if (!t) return false;
+  const existing = await store.getHashtag(t);
+  if (existing) {
+    if (!existing.enabled) {
+      existing.enabled = true;
+      await store.saveHashtag(existing);
+    }
+    return false;
+  }
+  await store.saveHashtag({
+    tag: t,
+    hashtagId: null,
+    enabled: true,
+    addedAt: new Date().toISOString(),
+    lastFetchedAt: null,
+  });
+  return true;
+}
+
+async function upsertPost(
+  store: EngageStore,
+  input: Omit<QueuedPost, "status" | "postedComment" | "actedAt" | "fetchedAt" | "drafts">
+): Promise<boolean> {
+  const existing = await store.getPost(input.id);
+  if (existing) {
+    if (existing.status === "pending") {
+      existing.likeCount = input.likeCount ?? existing.likeCount;
+      existing.commentsCount = input.commentsCount ?? existing.commentsCount;
+      if (input.mediaUrl) existing.mediaUrl = input.mediaUrl;
+      if (input.thumbnailUrl) existing.thumbnailUrl = input.thumbnailUrl;
+      await store.savePost(existing);
+    }
+    return false;
+  }
+  await store.savePost({
+    ...input,
+    status: "pending",
+    postedComment: "",
+    actedAt: null,
+    fetchedAt: new Date().toISOString(),
+    drafts: [],
+  });
+  return true;
+}
+
+export async function autoseed(store: EngageStore, config: AppConfig) {
+  const addedAccounts: string[] = [];
+  const addedHashtags: string[] = [];
+  const errors: string[] = [];
+
+  const mediaRes = await igGet(config, `${config.igUserId}/media`, {
+    fields: "id,permalink,comments_count",
+    limit: 25,
+  });
+
+  if (mediaRes.status !== 200) {
+    errors.push(mediaRes.data?.error?.message ?? "Failed to read own media");
+  } else {
+    const items: any[] = mediaRes.data?.data ?? [];
+    for (const item of items) {
+      if (!item?.id) continue;
+      const cRes = await igGet(config, `${item.id}/comments`, {
+        fields: "id,username,text,timestamp",
+        limit: 50,
+      });
+      if (cRes.status !== 200) continue;
+      for (const c of cRes.data?.data ?? []) {
+        const u = cleanUsername(String(c.username ?? ""));
+        if (!u || u === config.igUsername) continue;
+        const snippet = String(c.text ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+        const added = await addWatchedAccount(
+          store,
+          u,
+          "follower",
+          "auto_commenter",
+          snippet ? `Commented: "${snippet}"` : "Commented on Ace post"
+        );
+        if (added) addedAccounts.push(u);
+      }
+    }
+  }
+
+  const existingTags = await store.listHashtags();
+  if (existingTags.length === 0) {
+    for (const t of DEFAULT_HASHTAGS) {
+      if (await addWatchedHashtag(store, t)) {
+        addedHashtags.push(t);
+      }
+    }
+  }
+
+  return { addedAccounts, addedHashtags, errors };
+}
+
+export async function fetchAccountPosts(
+  store: EngageStore,
+  config: AppConfig,
+  username: string,
+  relationship: Relationship,
+  limit = 5
+) {
+  const u = cleanUsername(username);
+  const fields = `business_discovery.username(${u}){username,followers_count,media.limit(${limit}){id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count}}`;
+  const res = await igGet(config, config.igUserId, { fields });
+  const now = new Date().toISOString();
+  const acc = (await store.getAccount(u)) ?? {
+    username: u,
+    relationship,
+    source: "manual" as AccountSource,
+    isBusinessCreator: null,
+    followersCount: null,
+    note: "",
+    addedAt: now,
+    lastFetchedAt: null,
+    lastError: "",
+  };
+
+  if (res.status !== 200) {
+    const err = res.data?.error ?? {};
+    const msg = String(err.message ?? "Unknown API error");
+    const subcode = err.error_subcode;
+    const isPersonal =
+      subcode === 2207013 || subcode === 33 || msg.includes("Invalid user") || msg.includes("business_discovery");
+    acc.isBusinessCreator = isPersonal ? false : null;
+    acc.lastFetchedAt = now;
+    acc.lastError = isPersonal ? "Personal/private account (use Quick-Check link)" : msg.slice(0, 200);
+    await store.saveAccount(acc);
+    return { username: u, newPosts: 0, isBusinessCreator: false, error: msg };
+  }
+
+  const bd = res.data?.business_discovery ?? {};
+  const mediaList: any[] = bd?.media?.data ?? [];
+  let newPosts = 0;
+
+  for (const m of mediaList) {
+    if (!m?.id || !m?.permalink) continue;
+    const inserted = await upsertPost(store, {
+      id: String(m.id),
+      sourceType: relationship as PostSourceType,
+      sourceRef: u,
+      authorUsername: u,
+      mediaType: String(m.media_type ?? "UNKNOWN"),
+      caption: String(m.caption ?? ""),
+      permalink: String(m.permalink),
+      mediaUrl: String(m.media_url ?? ""),
+      thumbnailUrl: String(m.thumbnail_url ?? ""),
+      timestamp: String(m.timestamp ?? ""),
+      likeCount: typeof m.like_count === "number" ? m.like_count : null,
+      commentsCount: typeof m.comments_count === "number" ? m.comments_count : null,
+    });
+    if (inserted) newPosts += 1;
+  }
+
+  acc.isBusinessCreator = true;
+  acc.followersCount = typeof bd.followers_count === "number" ? bd.followers_count : acc.followersCount;
+  acc.lastFetchedAt = now;
+  acc.lastError = "";
+  await store.saveAccount(acc);
+
+  return { username: u, newPosts, isBusinessCreator: true, error: "" };
+}
+
+export async function fetchHashtagPosts(
+  store: EngageStore,
+  config: AppConfig,
+  tag: string,
+  limitPerEdge = 4
+) {
+  const t = cleanTag(tag);
+  const now = new Date().toISOString();
+  const h = (await store.getHashtag(t)) ?? {
+    tag: t,
+    hashtagId: null,
+    enabled: true,
+    addedAt: now,
+    lastFetchedAt: null,
+  };
+
+  let hashtagId = h.hashtagId;
+  if (!hashtagId) {
+    const searchRes = await igGet(config, "ig_hashtag_search", {
+      user_id: config.igUserId,
+      q: t,
+    });
+    hashtagId = searchRes.data?.data?.[0]?.id ?? null;
+    if (searchRes.status !== 200 || !hashtagId) {
+      const msg = searchRes.data?.error?.message ?? `No hashtag ID found for #${t}`;
+      return { tag: t, newPosts: 0, error: msg };
+    }
+    h.hashtagId = String(hashtagId);
+    await store.saveHashtag(h);
+  }
+
+  let newPosts = 0;
+  const errors: string[] = [];
+
+  for (const edge of ["top_media", "recent_media"] as const) {
+    const edgeRes = await igGet(config, `${hashtagId}/${edge}`, {
+      user_id: config.igUserId,
+      fields: "id,caption,media_type,media_url,permalink,timestamp,like_count,comments_count",
+      limit: limitPerEdge,
+    });
+    if (edgeRes.status !== 200) {
+      errors.push(edgeRes.data?.error?.message ?? `Failed ${edge}`);
+      continue;
+    }
+    for (const m of edgeRes.data?.data ?? []) {
+      if (!m?.id || !m?.permalink) continue;
+      const inserted = await upsertPost(store, {
+        id: String(m.id),
+        sourceType: "hashtag",
+        sourceRef: `#${t}`,
+        authorUsername: "",
+        mediaType: String(m.media_type ?? "UNKNOWN"),
+        caption: String(m.caption ?? "").trim(),
+        permalink: String(m.permalink),
+        mediaUrl: String(m.media_url ?? ""),
+        thumbnailUrl: "",
+        timestamp: String(m.timestamp ?? ""),
+        likeCount: typeof m.like_count === "number" ? m.like_count : null,
+        commentsCount: typeof m.comments_count === "number" ? m.comments_count : null,
+      });
+      if (inserted) newPosts += 1;
+    }
+  }
+
+  h.lastFetchedAt = now;
+  await store.saveHashtag(h);
+
+  return { tag: t, newPosts, error: errors.join("; ") };
+}
+
+export async function addManualPost(
+  store: EngageStore,
+  permalink: string,
+  authorUsername = "",
+  caption = ""
+): Promise<string> {
+  const url = permalink.trim();
+  const id = "manual:" + crypto.createHash("sha1").update(url).digest("hex").slice(0, 16);
+  const author = cleanUsername(authorUsername);
+  await upsertPost(store, {
+    id,
+    sourceType: "manual",
+    sourceRef: author || "manual",
+    authorUsername: author,
+    mediaType: url.includes("/reel/") ? "REEL" : "POST",
+    caption: caption.trim(),
+    permalink: url,
+    mediaUrl: "",
+    thumbnailUrl: "",
+    timestamp: new Date().toISOString(),
+    likeCount: null,
+    commentsCount: null,
+  });
+  return id;
+}
+
+export async function fetchAllTargets(store: EngageStore, config: AppConfig) {
+  const seed = await autoseed(store, config);
+  const accounts = await store.listAccounts();
+  const hashtags = (await store.listHashtags()).filter((h) => h.enabled);
+
+  const accountResults = [];
+  let totalNewPosts = 0;
+
+  for (const acc of accounts) {
+    const res = await fetchAccountPosts(store, config, acc.username, acc.relationship, 5);
+    accountResults.push(res);
+    totalNewPosts += res.newPosts;
+  }
+
+  const hashtagResults = [];
+  for (const h of hashtags) {
+    const res = await fetchHashtagPosts(store, config, h.tag, 4);
+    hashtagResults.push(res);
+    totalNewPosts += res.newPosts;
+  }
+
+  return {
+    autoseed: seed,
+    accounts: accountResults,
+    hashtags: hashtagResults,
+    totalNewPosts,
+  };
+}

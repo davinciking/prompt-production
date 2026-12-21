@@ -1,0 +1,23 @@
+{
+  "name": "ace-instagram-engage-helper",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hosted Vercel + Upstash Redis Clipboard & Deep-Link Helper for @doctoraceboogie using Meta's Unified Instagram API and Gemini.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/engage.test.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "@upstash/redis": "^1.34.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

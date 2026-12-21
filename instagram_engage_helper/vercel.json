@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/fetch.ts": {
+      "maxDuration": 60
+    },
+    "api/draft.ts": {
+      "maxDuration": 60
+    },
+    "api/accounts.ts": {
+      "maxDuration": 30
+    },
+    "api/hashtags.ts": {
+      "maxDuration": 30
+    },
+    "api/manual-post.ts": {
+      "maxDuration": 30
+    }
+  }
+}

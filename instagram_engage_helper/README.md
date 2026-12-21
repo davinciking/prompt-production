@@ -1,42 +1,48 @@
-# Ace Engagement Copilot (Clipboard + Deep-Link Helper)
+# Ace Engagement Copilot (Vercel + Upstash Redis)
 
-A 100% Meta ToS-compliant, human-in-the-loop engagement helper for `@doctoraceboogie`.
-It discovers recent posts from **followers and non-followers** using Meta's official **Unified Instagram API** (`graph.facebook.com`), optionally drafts 3 Ace-voiced comments via Gemini, and gives you a **1-click `Copy & Open Post`** button so you manually paste and post in Instagram with zero bot risk.
+A 100% Meta ToS-compliant, cloud-synced **Clipboard + Deep-Link Helper** for `@doctoraceboogie`, hosted on **Vercel** with **Upstash Redis** so your watchlist, AI comment drafts, and `Done` log stay synced across your Mac, iPhone, and any other machine.
 
-## What Uses the Unified IG API
-1. **Auto-Seed Active Followers (`/{ig_user_id}/media` + `/{media_id}/comments`):** Automatically pulls usernames of people who commented on `@doctoraceboogie`'s posts.
-2. **Followers & Non-Follower Creators (`business_discovery.username(...)`):** Fetches recent feed posts, carousels, and Reels for any **public Business or Creator** account.
-3. **Non-Follower Niche Discovery (`ig_hashtag_search` → `/top_media` & `/recent_media`):** Finds fresh public posts/Reels for niche hashtags (up to 30 unique tags per 7-day rolling window).
+## How Discovery Works (Unified Instagram API)
+1. **Auto-Seed Active Followers (`/{ig_user_id}/media` + `/{media_id}/comments`):** Automatically seeds commenters from `@doctoraceboogie`'s posts.
+2. **Followers & Non-Follower Creators (`business_discovery.username(...)`):** Fetches recent feed posts, carousels, and Reels for any public **Business or Creator** account.
+3. **Non-Follower Niche Discovery (`ig_hashtag_search` → `/top_media` & `/recent_media`):** Surfaces fresh public posts & Reels for niche hashtags (`#menswear`, `#streetwear`, `#selvedgedenim`, `#workwear`, `#fitcheck`, etc. — up to 30 unique tags per 7-day rolling window).
+4. **Quick Paste URL:** Paste any Instagram post/Reel URL directly in the UI.
 
-> **API Boundaries:** Meta's API does not return other users' Stories or posts from private/personal accounts. Those handles appear in the **Stories & Profiles Quick-Check** bar at the top of the UI for 1-tap manual viewing.
+> **Stories & Personal Accounts:** Meta's API does not return other users' Stories or personal/private accounts. Those handles automatically appear in the **Stories & Profiles Quick-Check** bar at the top of the UI for 1-tap opening in Instagram.
 
-## Quick Start
+---
 
+## Deploy to Vercel (3 Steps)
+
+### 1. Import Project in Vercel
+1. In the Vercel Dashboard, click **Add New → Project** and select this Git repo (`outreach_comment_bot` branch, or merge to `main`).
+2. Set **Root Directory** to `instagram_engage_helper`.
+
+### 2. Attach Upstash Redis (1-Click)
+1. In your new Vercel project, open **Storage → Browse Marketplace → Upstash Redis → Create** (free tier is plenty).
+2. Connect it to the project — Vercel automatically injects `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_*`).
+
+### 3. Add Environment Variables & Deploy
+In **Project Settings → Environment Variables**, add:
+
+| Variable | Required | Value |
+| :--- | :---: | :--- |
+| `IG_ACCESS_TOKEN` | Yes | Your Unified IG API system-user token (same as `instagram_dashboard` / `instagram_comment_bot`) |
+| `IG_USER_ID` | Yes | `17841468148073270` |
+| `IG_USERNAME` | Yes | `doctoraceboogie` |
+| `IG_API_VERSION` | Yes | `v26.0` |
+| `ADMIN_API_KEY` | Recommended | Any private passphrase you choose (entered once per device in the UI) |
+| `GEMINI_API_KEY` | Optional | Google AI Studio key to enable 1-click Ace-voice comment drafts |
+| `GEMINI_MODEL` | Optional | `gemini-2.5-flash` (default) |
+
+Click **Deploy**, open your Vercel URL on Mac or iPhone (tip: tap **Share → Add to Home Screen** on iPhone so it acts like a native app!), enter your `ADMIN_API_KEY`, and tap **Refresh Feed**.
+
+---
+
+## Local Verification
 ```bash
 cd instagram_engage_helper
-
-# 1. Auto-seed commenters + starter hashtags and fetch posts
-python3 fetch_targets.py --autoseed --fetch
-
-# 2. (Optional) Generate Ace-voice drafts if GEMINI_API_KEY is set in .env
-python3 draft_comments.py
-
-# 3. Launch the local Clipboard + Deep-Link UI (works on Mac + iPhone on same Wi-Fi)
-./run.sh
+npm install
+npm run typecheck
+npm test
 ```
-
-Then open `http://localhost:8090` (or the printed LAN URL on your iPhone).
-
-## Optional: Enable AI Comment Drafts
-Copy `.env.example` to `.env` and add your `GEMINI_API_KEY`:
-```bash
-cp .env.example .env
-```
-`IG_ACCESS_TOKEN` is automatically inherited from `../instagram_dashboard/.env`, so you don't need to duplicate it.
-
-## Optional: Import Your Official Follower List
-1. In Instagram: **Accounts Center → Your information and permissions → Download your information → Followers and following (JSON)**.
-2. Run:
-   ```bash
-   python3 fetch_targets.py --import-followers /path/to/followers_1.json --fetch
-   ```

@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Ace Engagement Copilot — Clipboard + Deep-Link Helper</title>
   <style>
     :root {
@@ -17,7 +19,6 @@
       --green: #22c55e;
       --blue: #38bdf8;
       --purple: #c084fc;
-      --red: #f87171;
       --radius: 12px;
     }
     * { box-sizing: border-box; }
@@ -41,14 +42,7 @@
       padding-bottom: 16px;
       border-bottom: 1px solid var(--border);
     }
-    .brand h1 {
-      margin: 0;
-      font-size: 20px;
-      letter-spacing: -0.02em;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
     .brand .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
@@ -69,11 +63,7 @@
     button:hover, .btn:hover { background: #232732; border-color: #3a4050; text-decoration: none; }
     button:active { transform: scale(0.98); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-primary {
-      background: var(--gold);
-      color: #111;
-      border-color: var(--gold);
-    }
+    .btn-primary { background: var(--gold); color: #111; border-color: var(--gold); }
     .btn-primary:hover { background: #facc15; border-color: #facc15; }
     .btn-done { color: var(--green); border-color: rgba(34, 197, 94, 0.35); }
     .btn-done:hover { background: rgba(34, 197, 94, 0.12); }
@@ -86,12 +76,7 @@
       gap: 10px;
       margin: 16px 0;
     }
-    .stat {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px 14px;
-    }
+    .stat { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
     .stat .val { font-size: 22px; font-weight: 700; }
     .stat .lbl { font-size: 12px; color: var(--muted); }
 
@@ -118,6 +103,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
       margin-bottom: 10px;
       font-size: 12px;
       color: var(--muted);
@@ -159,10 +146,7 @@
       font-size: 13px;
       font-family: inherit;
     }
-    input:focus, select:focus, textarea:focus {
-      outline: none;
-      border-color: var(--gold);
-    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
 
     .tabs {
       display: flex;
@@ -182,11 +166,7 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .tab.active {
-      background: var(--panel-2);
-      border-color: var(--border);
-      color: var(--text);
-    }
+    .tab.active { background: var(--panel-2); border-color: var(--border); color: var(--text); }
     .count-pill {
       background: #232732;
       color: var(--muted);
@@ -196,11 +176,7 @@
       margin-left: 4px;
     }
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-      gap: 14px;
-    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -219,32 +195,17 @@
       overflow: hidden;
       border-bottom: 1px solid var(--border);
     }
-    .card-media img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .card-media .placeholder {
-      color: var(--muted);
-      font-size: 12px;
-      text-align: center;
-      padding: 12px;
-    }
+    .card-media img { width: 100%; height: 100%; object-fit: cover; }
+    .card-media .placeholder { color: var(--muted); font-size: 12px; text-align: center; padding: 12px; }
     .badge-row {
       position: absolute;
-      top: 8px;
-      left: 8px;
-      right: 8px;
-      display: flex;
-      justify-content: space-between;
-      gap: 6px;
+      top: 8px; left: 8px; right: 8px;
+      display: flex; justify-content: space-between; gap: 6px;
       pointer-events: none;
     }
     .badge {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 6px;
+      font-size: 11px; font-weight: 700;
+      padding: 3px 8px; border-radius: 6px;
       background: rgba(12, 13, 16, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.12);
       backdrop-filter: blur(4px);
@@ -255,92 +216,79 @@
     .b-manual { color: var(--gold); }
 
     .card-body { padding: 13px 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
-    .meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      color: var(--muted);
-    }
+    .meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
     .meta .handle { color: var(--text); font-weight: 700; font-size: 14px; }
     .caption {
-      font-size: 13px;
-      color: #d1d5db;
-      max-height: 76px;
-      overflow-y: auto;
-      white-space: pre-wrap;
-      word-break: break-word;
+      font-size: 13px; color: #d1d5db;
+      max-height: 76px; overflow-y: auto;
+      white-space: pre-wrap; word-break: break-word;
     }
     .draft-pills { display: flex; flex-wrap: wrap; gap: 6px; }
     .draft-pill {
-      font-size: 11px;
-      padding: 4px 8px;
-      border-radius: 6px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      cursor: pointer;
+      font-size: 11px; padding: 4px 8px; border-radius: 6px;
+      background: var(--panel-2); border: 1px solid var(--border);
+      color: var(--muted); cursor: pointer;
     }
-    .draft-pill.selected {
-      background: var(--gold-dim);
-      border-color: var(--gold);
-      color: #fef08a;
-    }
-    textarea.comment-box {
-      width: 100%;
-      min-height: 74px;
-      resize: vertical;
-      font-size: 13px;
-    }
-    .card-footer {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-      margin-top: auto;
-      padding-top: 4px;
-    }
+    .draft-pill.selected { background: var(--gold-dim); border-color: var(--gold); color: #fef08a; }
+    textarea.comment-box { width: 100%; min-height: 74px; resize: vertical; font-size: 13px; }
+    .card-footer { display: flex; flex-wrap: wrap; gap: 7px; margin-top: auto; padding-top: 4px; }
     .card-footer .btn-primary { flex: 1; justify-content: center; }
 
     .empty {
-      text-align: center;
-      padding: 48px 20px;
-      color: var(--muted);
-      background: var(--panel);
-      border: 1px dashed var(--border);
-      border-radius: var(--radius);
+      text-align: center; padding: 48px 20px; color: var(--muted);
+      background: var(--panel); border: 1px dashed var(--border); border-radius: var(--radius);
     }
+
+    .auth-overlay {
+      position: fixed; inset: 0;
+      background: rgba(8, 9, 12, 0.92);
+      display: none; align-items: center; justify-content: center;
+      padding: 20px; z-index: 100;
+    }
+    .auth-overlay.show { display: flex; }
+    .auth-box {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 24px; width: 100%; max-width: 380px;
+    }
+    .auth-box h2 { margin: 0 0 6px; font-size: 18px; }
+    .auth-box p { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+
     .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: #181b22;
-      color: var(--text);
-      border: 1px solid var(--gold);
-      border-radius: 10px;
-      padding: 10px 16px;
-      font-size: 13px;
-      font-weight: 600;
+      position: fixed; bottom: 20px; right: 20px;
+      background: #181b22; color: var(--text);
+      border: 1px solid var(--gold); border-radius: 10px;
+      padding: 10px 16px; font-size: 13px; font-weight: 600;
       box-shadow: 0 10px 30px rgba(0,0,0,0.45);
-      opacity: 0;
-      transform: translateY(10px);
+      opacity: 0; transform: translateY(10px);
       transition: opacity 0.2s, transform 0.2s;
-      pointer-events: none;
-      z-index: 99;
+      pointer-events: none; z-index: 99;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
   </style>
 </head>
 <body>
+  <div id="authOverlay" class="auth-overlay">
+    <div class="auth-box">
+      <h2>🕶️ Unlock Ace Copilot</h2>
+      <p>Enter your <code>ADMIN_API_KEY</code> once on this device. It stays saved in your browser.</p>
+      <div class="form-row">
+        <input id="adminKeyInput" type="password" placeholder="Admin passphrase..." style="width:100%;" onkeydown="if(event.key==='Enter') submitAdminKey()" />
+      </div>
+      <button class="btn-primary" style="width:100%; justify-content:center;" onclick="submitAdminKey()">Unlock</button>
+    </div>
+  </div>
+
   <div class="wrap">
     <header>
       <div class="brand">
         <h1>🕶️ Ace Engagement Copilot</h1>
-        <div class="sub">Unified IG API Discovery · Clipboard + Deep-Link Helper · 100% Manual Posting</div>
+        <div class="sub">Vercel + Upstash Redis · Unified IG API Discovery · Clipboard + Deep-Link Helper</div>
       </div>
       <div class="actions">
         <button id="btnRefresh" class="btn-primary" onclick="refreshFeed()">↻ Refresh Feed</button>
         <button id="btnDraftAll" onclick="draftAll()">✨ Draft AI Comments</button>
         <button onclick="toggleDrawer()">+ Watchlist / Hashtags</button>
+        <button id="btnLock" style="display:none;" onclick="logoutKey()" title="Lock this device">🔒</button>
       </div>
     </header>
 
@@ -352,7 +300,7 @@
     </div>
 
     <div id="geminiBanner" class="banner">
-      💡 <strong>AI Drafts Optional:</strong> Add <code>GEMINI_API_KEY=...</code> to <code>instagram_engage_helper/.env</code> to enable 1-click Ace-voice comment drafts. You can still type your own comments and use <strong>Copy &amp; Open Post</strong> right now.
+      💡 <strong>AI Drafts Optional:</strong> Set <code>GEMINI_API_KEY</code> in your Vercel Project Environment Variables to unlock 1-click Ace-voice comment drafts. You can still write personal comments and use <strong>Copy &amp; Open Post</strong> right now.
     </div>
 
     <div id="manageDrawer" class="drawer">
@@ -373,7 +321,7 @@
 
     <div class="stories-bar">
       <div class="bar-head">
-        <span><strong>Stories &amp; Profiles Quick-Check</strong> — Tap to open directly in Instagram (Meta's API doesn't expose Stories or personal accounts)</span>
+        <span><strong>Stories &amp; Profiles Quick-Check</strong> — Tap to open directly in Instagram (synced across all devices)</span>
         <span style="font-size:11px;"><span class="dot dot-follower"></span> Follower &nbsp; <span class="dot dot-non"></span> Non-Follower</span>
       </div>
       <div id="storiesChips" class="chips"></div>
@@ -399,8 +347,43 @@
   <div id="toast" class="toast"></div>
 
   <script>
+    const KEY_STORAGE = 'ace_engage_admin_key';
     let STATE = null;
     let ACTIVE_TAB = 'all';
+
+    function getAdminKey() {
+      return localStorage.getItem(KEY_STORAGE) || '';
+    }
+
+    function showAuthOverlay(show) {
+      document.getElementById('authOverlay').classList.toggle('show', show);
+      if (show) setTimeout(() => document.getElementById('adminKeyInput').focus(), 50);
+    }
+
+    async function submitAdminKey() {
+      const val = document.getElementById('adminKeyInput').value.trim();
+      if (!val) return;
+      localStorage.setItem(KEY_STORAGE, val);
+      document.getElementById('adminKeyInput').value = '';
+      await loadState();
+    }
+
+    function logoutKey() {
+      localStorage.removeItem(KEY_STORAGE);
+      showAuthOverlay(true);
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+      const key = getAdminKey();
+      if (key) headers['x-admin-key'] = key;
+      const res = await fetch(path, Object.assign({}, options, { headers }));
+      if (res.status === 401) {
+        showAuthOverlay(true);
+        throw new Error('Unauthorized — enter ADMIN_API_KEY');
+      }
+      return res.json();
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -437,7 +420,6 @@
           return true;
         }
       } catch (e) {}
-      // Fallback for non-HTTPS LAN access (e.g. iPhone on local Wi-Fi)
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
@@ -456,9 +438,15 @@
     }
 
     async function loadState() {
-      const res = await fetch('/api/state');
-      STATE = await res.json();
-      render();
+      try {
+        STATE = await apiFetch('/api/state', { method: 'GET' });
+        showAuthOverlay(false);
+        render();
+      } catch (e) {
+        if (!String(e.message).includes('Unauthorized')) {
+          showToast('Error loading state: ' + e.message);
+        }
+      }
     }
 
     async function refreshFeed() {
@@ -466,11 +454,10 @@
       btn.disabled = true;
       btn.textContent = '↻ Fetching…';
       try {
-        const res = await fetch('/api/fetch', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
-        const data = await res.json();
+        const data = await apiFetch('/api/fetch', { method: 'POST', body: '{}' });
         if (data.state) STATE = data.state;
-        const added = data.summary?.total_new_posts ?? 0;
-        showToast(`Feed refreshed — ${added} new post${added === 1 ? '' : 's'} found`);
+        const added = data.summary?.totalNewPosts ?? 0;
+        showToast(`Feed synced — ${added} new post${added === 1 ? '' : 's'} found`);
         render();
       } catch (e) {
         showToast('Fetch error: ' + e.message);
@@ -485,15 +472,13 @@
       btn.disabled = true;
       btn.textContent = '✨ Drafting…';
       try {
-        const res = await fetch('/api/draft', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ limit: 10 }) });
-        const data = await res.json();
+        const data = await apiFetch('/api/draft', { method: 'POST', body: JSON.stringify({ limit: 8 }) });
         if (data.state) STATE = data.state;
-        if (data.result?.error) {
-          showToast(data.result.error);
-        } else {
-          showToast(`Drafted Ace comments for ${data.result?.drafted ?? 0} posts`);
-        }
+        if (data.result?.error) showToast(data.result.error);
+        else showToast(`Drafted Ace comments for ${data.result?.drafted ?? 0} posts`);
         render();
+      } catch (e) {
+        showToast(e.message);
       } finally {
         btn.disabled = false;
         btn.textContent = '✨ Draft AI Comments';
@@ -502,12 +487,15 @@
 
     async function draftOne(postId) {
       showToast('Drafting Ace options…');
-      const res = await fetch('/api/draft', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ post_id: postId }) });
-      const data = await res.json();
-      if (data.state) STATE = data.state;
-      if (data.result?.error) showToast(data.result.error);
-      else showToast('Updated Ace drafts');
-      render();
+      try {
+        const data = await apiFetch('/api/draft', { method: 'POST', body: JSON.stringify({ postId }) });
+        if (data.state) STATE = data.state;
+        if (data.result?.error) showToast(data.result.error);
+        else showToast('Updated Ace drafts');
+        render();
+      } catch (e) {
+        showToast(e.message);
+      }
     }
 
     async function addAccount() {
@@ -515,28 +503,29 @@
       const relationship = document.getElementById('newRel').value;
       if (!handle) return;
       showToast(`Adding @${handle.replace(/^@/, '')}…`);
-      const res = await fetch('/api/accounts', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ username: handle, relationship }),
-      });
-      const data = await res.json();
-      if (data.state) STATE = data.state;
-      document.getElementById('newHandle').value = '';
-      if (data.fetch?.is_business_creator) {
-        showToast(`Added @${data.fetch.username} (${data.fetch.new_posts} new posts)`);
-      } else {
-        showToast(`Added @${handle.replace(/^@/, '')} to Quick-Check bar (personal/private account)`);
+      try {
+        const data = await apiFetch('/api/accounts', {
+          method: 'POST',
+          body: JSON.stringify({ username: handle, relationship }),
+        });
+        if (data.state) STATE = data.state;
+        document.getElementById('newHandle').value = '';
+        if (data.fetch?.isBusinessCreator) {
+          showToast(`Added @${data.fetch.username} (${data.fetch.newPosts} new posts)`);
+        } else {
+          showToast(`Added @${handle.replace(/^@/, '')} to Quick-Check bar (personal/private account)`);
+        }
+        render();
+      } catch (e) {
+        showToast(e.message);
       }
-      render();
     }
 
     async function removeAccount(username, ev) {
       ev.preventDefault();
       ev.stopPropagation();
       if (!confirm(`Remove @${username} from watchlist?`)) return;
-      const res = await fetch('/api/accounts/' + encodeURIComponent(username), { method: 'DELETE' });
-      const data = await res.json();
+      const data = await apiFetch('/api/accounts?username=' + encodeURIComponent(username), { method: 'DELETE' });
       if (data.state) STATE = data.state;
       render();
     }
@@ -545,42 +534,42 @@
       const tag = document.getElementById('newTag').value.trim();
       if (!tag) return;
       showToast(`Fetching #${tag.replace(/^#/, '')}…`);
-      const res = await fetch('/api/hashtags', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ tag }),
-      });
-      const data = await res.json();
-      if (data.state) STATE = data.state;
-      document.getElementById('newTag').value = '';
-      showToast(`#${tag.replace(/^#/, '')} added (${data.fetch?.new_posts ?? 0} new posts)`);
-      render();
+      try {
+        const data = await apiFetch('/api/hashtags', { method: 'POST', body: JSON.stringify({ tag }) });
+        if (data.state) STATE = data.state;
+        document.getElementById('newTag').value = '';
+        showToast(`#${tag.replace(/^#/, '')} added (${data.fetch?.newPosts ?? 0} new posts)`);
+        render();
+      } catch (e) {
+        showToast(e.message);
+      }
     }
 
     async function removeHashtag(tag) {
-      const res = await fetch('/api/hashtags/' + encodeURIComponent(tag), { method: 'DELETE' });
-      const data = await res.json();
+      const data = await apiFetch('/api/hashtags?tag=' + encodeURIComponent(tag), { method: 'DELETE' });
       if (data.state) STATE = data.state;
       render();
     }
 
     async function addManualPost() {
       const permalink = document.getElementById('manualUrl').value.trim();
-      const author_username = document.getElementById('manualAuthor').value.trim();
+      const authorUsername = document.getElementById('manualAuthor').value.trim();
       const caption = document.getElementById('manualCaption').value.trim();
       if (!permalink) return showToast('Paste an Instagram URL first');
-      const res = await fetch('/api/manual-post', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ permalink, author_username, caption }),
-      });
-      const data = await res.json();
-      if (data.state) STATE = data.state;
-      document.getElementById('manualUrl').value = '';
-      document.getElementById('manualAuthor').value = '';
-      document.getElementById('manualCaption').value = '';
-      showToast('Post added to queue');
-      render();
+      try {
+        const data = await apiFetch('/api/manual-post', {
+          method: 'POST',
+          body: JSON.stringify({ permalink, authorUsername, caption }),
+        });
+        if (data.state) STATE = data.state;
+        document.getElementById('manualUrl').value = '';
+        document.getElementById('manualAuthor').value = '';
+        document.getElementById('manualCaption').value = '';
+        showToast('Post added to synced queue');
+        render();
+      } catch (e) {
+        showToast(e.message);
+      }
     }
 
     async function copyAndOpen(postId, permalink) {
@@ -588,7 +577,7 @@
       const text = ta ? ta.value.trim() : '';
       if (text) {
         const ok = await copyText(text);
-        showToast(ok ? 'Copied comment! Opening Instagram…' : 'Opening Instagram (select & copy text manually)');
+        showToast(ok ? 'Copied comment! Opening Instagram…' : 'Opening Instagram (select & copy manually)');
       } else {
         showToast('Opening Instagram post…');
       }
@@ -597,15 +586,13 @@
 
     async function setStatus(postId, status) {
       const ta = document.getElementById('box-' + postId);
-      const posted_comment = ta ? ta.value.trim() : '';
-      const res = await fetch('/api/posts/' + encodeURIComponent(postId) + '/status', {
+      const postedComment = ta ? ta.value.trim() : '';
+      const data = await apiFetch('/api/post-status', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ status, posted_comment }),
+        body: JSON.stringify({ postId, status, postedComment }),
       });
-      const data = await res.json();
       if (data.state) STATE = data.state;
-      showToast(status === 'done' ? 'Marked Done ✓' : 'Skipped');
+      showToast(status === 'done' ? 'Marked Done ✓ (synced)' : (status === 'skipped' ? 'Skipped' : 'Restored'));
       render();
     }
 
@@ -620,29 +607,28 @@
     function render() {
       if (!STATE) return;
       document.getElementById('statPending').textContent = STATE.stats.pending;
-      document.getElementById('statDoneToday').textContent = STATE.stats.done_today;
-      document.getElementById('statDoneTotal').textContent = STATE.stats.done_total;
+      document.getElementById('statDoneToday').textContent = STATE.stats.doneToday;
+      document.getElementById('statDoneTotal').textContent = STATE.stats.doneTotal;
       document.getElementById('statWatched').textContent = STATE.accounts.length;
 
-      document.getElementById('geminiBanner').classList.toggle('show', !STATE.config.has_gemini_key);
+      document.getElementById('geminiBanner').classList.toggle('show', !STATE.config.hasGeminiKey);
+      document.getElementById('btnLock').style.display = STATE.config.authRequired ? 'inline-flex' : 'none';
 
-      // Hashtag chips inside manage drawer
       document.getElementById('hashtagList').innerHTML = STATE.hashtags.map(h => `
         <span class="chip">#${escapeHtml(h.tag)}
           <a href="#" onclick="removeHashtag('${escapeHtml(h.tag)}'); return false;" style="color:var(--muted); margin-left:4px;">×</a>
         </span>
       `).join('');
 
-      // Stories / Profiles Quick-Check bar
       const storiesEl = document.getElementById('storiesChips');
       if (!STATE.accounts.length) {
-        storiesEl.innerHTML = '<span style="font-size:12px; color:var(--muted);">No accounts yet — click <strong>Refresh Feed</strong> to auto-seed from Ace\'s commenters or add handles above.</span>';
+        storiesEl.innerHTML = '<span style="font-size:12px; color:var(--muted);">No accounts yet — tap <strong>Refresh Feed</strong> to auto-seed from Ace\'s commenters or add handles above.</span>';
       } else {
         storiesEl.innerHTML = STATE.accounts.map(a => {
           const dotCls = a.relationship === 'follower' ? 'dot-follower' : 'dot-non';
-          const badge = a.is_business_creator === 0 ? 'personal' : (a.is_business_creator === 1 ? 'auto' : '');
+          const badge = a.isBusinessCreator === false ? 'personal' : (a.isBusinessCreator === true ? 'auto' : '');
           return `
-            <a class="chip" href="https://www.instagram.com/${encodeURIComponent(a.username)}/" target="_blank" rel="noopener" title="${escapeHtml(a.note || a.last_error || '')}">
+            <a class="chip" href="https://www.instagram.com/${encodeURIComponent(a.username)}/" target="_blank" rel="noopener" title="${escapeHtml(a.note || a.lastError || '')}">
               <span class="dot ${dotCls}"></span>
               @${escapeHtml(a.username)}
               ${badge ? `<span class="tag-mini">${badge}</span>` : ''}
@@ -652,15 +638,14 @@
         }).join('');
       }
 
-      // Tabs
       const pending = STATE.posts.filter(p => p.status === 'pending');
       const done = STATE.posts.filter(p => p.status === 'done');
       const tabs = [
         { id: 'all', label: 'All Pending', count: pending.length },
-        { id: 'follower', label: 'Followers', count: pending.filter(p => p.source_type === 'follower').length },
-        { id: 'non_follower', label: 'Non-Followers', count: pending.filter(p => p.source_type === 'non_follower').length },
-        { id: 'hashtag', label: 'Hashtags', count: pending.filter(p => p.source_type === 'hashtag').length },
-        { id: 'manual', label: 'Quick Paste', count: pending.filter(p => p.source_type === 'manual').length },
+        { id: 'follower', label: 'Followers', count: pending.filter(p => p.sourceType === 'follower').length },
+        { id: 'non_follower', label: 'Non-Followers', count: pending.filter(p => p.sourceType === 'non_follower').length },
+        { id: 'hashtag', label: 'Hashtags', count: pending.filter(p => p.sourceType === 'hashtag').length },
+        { id: 'manual', label: 'Quick Paste', count: pending.filter(p => p.sourceType === 'manual').length },
         { id: 'done', label: 'Done Log', count: done.length },
       ];
       document.getElementById('tabsBar').innerHTML = tabs.map(t => `
@@ -673,40 +658,40 @@
 
       let list = ACTIVE_TAB === 'done' ? done : pending;
       if (!['all', 'done'].includes(ACTIVE_TAB)) {
-        list = list.filter(p => p.source_type === ACTIVE_TAB);
+        list = list.filter(p => p.sourceType === ACTIVE_TAB);
       }
 
       const grid = document.getElementById('feedGrid');
       if (!list.length) {
-        grid.innerHTML = `<div class="empty" style="grid-column:1/-1;">No posts in this tab yet. Click <strong>Refresh Feed</strong> or add handles/hashtags above.</div>`;
+        grid.innerHTML = `<div class="empty" style="grid-column:1/-1;">No posts in this tab yet. Tap <strong>Refresh Feed</strong> or add handles/hashtags above.</div>`;
         return;
       }
 
       const angleLabels = { fit_critique: 'Fit / Detail', banter: 'Banter', question: 'Question' };
 
       grid.innerHTML = list.map(p => {
-        const imgSrc = p.thumbnail_url || (p.media_type !== 'VIDEO' ? p.media_url : '');
+        const imgSrc = p.thumbnailUrl || (p.mediaType !== 'VIDEO' ? p.mediaUrl : '');
         const drafts = p.drafts || [];
-        const initialText = p.posted_comment || (drafts[0] ? drafts[0].text : '');
-        const handleLabel = p.author_username ? '@' + p.author_username : p.source_ref;
-        const badgeLabel = { follower: 'Follower', non_follower: 'Non-Follower', hashtag: p.source_ref, manual: 'Quick Paste' }[p.source_type] || p.source_type;
+        const initialText = p.postedComment || (drafts[0] ? drafts[0].text : '');
+        const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
+        const badgeLabel = { follower: 'Follower', non_follower: 'Non-Follower', hashtag: p.sourceRef, manual: 'Quick Paste' }[p.sourceType] || p.sourceType;
 
         return `
           <div class="card">
             <div class="card-media">
               ${imgSrc
                 ? `<img src="${escapeHtml(imgSrc)}" alt="Post preview" loading="lazy" onerror="this.style.display='none'" />`
-                : `<div class="placeholder">${escapeHtml(p.media_type)}<br/><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Preview on Instagram ↗</a></div>`
+                : `<div class="placeholder">${escapeHtml(p.mediaType)}<br/><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Preview on Instagram ↗</a></div>`
               }
               <div class="badge-row">
-                <span class="badge b-${escapeHtml(p.source_type)}">${escapeHtml(badgeLabel)}</span>
-                <span class="badge">${escapeHtml(p.media_type)}</span>
+                <span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(badgeLabel)}</span>
+                <span class="badge">${escapeHtml(p.mediaType)}</span>
               </div>
             </div>
             <div class="card-body">
               <div class="meta">
                 <span class="handle">${escapeHtml(handleLabel)}</span>
-                <span>${timeAgo(p.timestamp)} ${p.like_count != null ? `· ♥ ${p.like_count}` : ''} ${p.comments_count != null ? `· 💬 ${p.comments_count}` : ''}</span>
+                <span>${timeAgo(p.timestamp)} ${p.likeCount != null ? `· ♥ ${p.likeCount}` : ''} ${p.commentsCount != null ? `· 💬 ${p.commentsCount}` : ''}</span>
               </div>
               <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
 
@@ -718,9 +703,9 @@
                       ${escapeHtml(angleLabels[d.angle] || d.angle)}
                     </button>
                   `).join('')}
-                  ${STATE.config.has_gemini_key ? `<button class="draft-pill" onclick='draftOne(${JSON.stringify(p.id)})'>↻ Re-draft</button>` : ''}
+                  ${STATE.config.hasGeminiKey ? `<button class="draft-pill" onclick='draftOne(${JSON.stringify(p.id)})'>↻ Re-draft</button>` : ''}
                 </div>
-              ` : (STATE.config.has_gemini_key && p.status === 'pending'
+              ` : (STATE.config.hasGeminiKey && p.status === 'pending'
                 ? `<div><button class="btn-sm" onclick='draftOne(${JSON.stringify(p.id)})'>✨ Draft Ace Options</button></div>`
                 : '')}
 
