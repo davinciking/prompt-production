@@ -1,0 +1,44 @@
+{
+  "workflowId": "01a28b9c-c0b2-7b16-b6ff-21c7a3db2b32",
+  "versionId": "01a29a14-de99-7c9f-82ce-4baf31b86e8d",
+  "name": "Social Media Content Scheduler",
+  "editorUrl": "https://zapier.com/workflow/01a28b9c-c0b2-7b16-b6ff-21c7a3db2b32",
+  "zapierDurableVersion": "0.16.0",
+  "timezone": "America/Los_Angeles",
+  "trigger": {
+    "selected_api": "ScheduleCLIAPI@1.7.0",
+    "action": "everyHour",
+    "authentication_id": null,
+    "params": {
+      "moh": "00",
+      "weekends": "yes",
+      "timezone_override": "America/Los_Angeles"
+    }
+  },
+  "appVersions": {
+    "GoogleSheetsV2CLIAPI": {
+      "implementation_name": "GoogleSheetsV2CLIAPI",
+      "version": "2.17.4"
+    },
+    "FacebookV2CLIAPI": {
+      "implementation_name": "FacebookV2CLIAPI",
+      "version": "2.6.0"
+    },
+    "InstagramBusinessCLIAPI": {
+      "implementation_name": "InstagramBusinessCLIAPI",
+      "version": "1.2.7"
+    }
+  },
+  "targets": {
+    "spreadsheetId": "16RL249meip4aI5k70PSfDJh4jDTd3LFd8dm2zoQk2Ao",
+    "worksheetId": "0",
+    "facebookPage": {
+      "id": "1363819596820021",
+      "name": "Doctor Ace"
+    },
+    "instagramAccount": {
+      "id": "17841468148073270",
+      "name": "Ace"
+    }
+  }
+}
