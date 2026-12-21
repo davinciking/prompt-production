@@ -1,0 +1,12 @@
+{
+  "name": "social-media-content-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zapier Durable TypeScript workflow that publishes scheduled Facebook Page and Instagram for Business posts from a Google Sheets content calendar.",
+  "dependencies": {
+    "@zapier/zapier-durable": "0.16.0",
+    "@zapier/zapier-sdk": "0.135.3",
+    "zod": "4.6.7"
+  }
+}
