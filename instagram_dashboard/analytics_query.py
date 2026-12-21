@@ -40,11 +40,11 @@ BOOTSTRAP_ITERS = 2000
 LOWER_IS_BETTER = {"skip_rate", "reels_skip_rate"}
 
 # Internal / non-grouping metadata keys excluded from automatic observational grouping
-INTERNAL_META_KEYS = {"experiment", "variant", "notes", "prompt_ref", "post_link_or_shortcode", "length_s", "hook_desc"}
+INTERNAL_META_KEYS = {"experiment", "variant", "notes", "prompt_ref", "post_link_or_shortcode", "length_s", "hook_desc", "pre_post_hype_context", "tagged_at"}
 
 # Default fallback field hints when --fields is not explicitly supplied by the Analytics Agent
-DEFAULT_TOPIC_HINTS = ("pillar", "topic", "clothing", "garment", "event", "location", "person", "athlete", "brand", "designer", "season", "theme", "subject")
-DEFAULT_STYLE_HINTS = ("hook", "cta", "audio", "music", "length_bucket", "format", "style", "pacing", "camera", "lens", "visual", "text", "edit", "transition", "lighting", "consistency")
+DEFAULT_TOPIC_HINTS = ("pillar", "topic", "clothing", "garment", "event", "location", "person", "athlete", "brand", "designer", "season", "theme", "subject", "archetype", "tier", "price", "cultural", "angle", "hype", "origin", "geographic")
+DEFAULT_STYLE_HINTS = ("hook", "cta", "audio", "music", "length_bucket", "format", "style", "pacing", "wpm", "camera", "lens", "visual", "text", "edit", "transition", "lighting", "consistency", "tone", "prop", "value_mechanic", "caption_style", "companion")
 
 
 def read_json(path, default):

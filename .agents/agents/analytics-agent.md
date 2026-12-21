@@ -57,6 +57,23 @@ Decide which discovered fields and experiments belong to the caller's scope, and
    ```
    *(Requires outbound network access and a configured `instagram_dashboard/.env` token.)*
 
+4. **Incremental Post Content Tagging (`instagram_dashboard/tag_posts.py`):**
+   Before running `--discover` (or whenever new posts have been published), check for untagged posts and populate their general + specific content/style tags from `content-marketing-workspace/ig_post_scripts/`:
+   * **Check status / plan (incremental — ONLY returns posts with missing tags):**
+     ```bash
+     python3 instagram_dashboard/tag_posts.py --plan
+     ```
+   * **If `pending_posts` is empty:** Do nothing — never recalculate existing tags unless the user explicitly asks for a full recalculation (`--recalculate`).
+   * **If `pending_posts` is non-empty:**
+     * If `GEMINI_API_KEY` is configured in `instagram_dashboard/.env` (or env), you can run `python3 instagram_dashboard/tag_posts.py` directly.
+     * Otherwise (agent-assisted mode, zero external API key needed): `read_file` on each pending post's `matched_pack_path` in `content-marketing-workspace/ig_post_scripts/`, synthesize the missing general + specific tags strictly following `taxonomy` in the `--plan` output (tailoring execution tags to each post's `media_product_type` — `REELS` vs `FEED`/`CAROUSEL_ALBUM` vs `STORY`), and apply them via:
+       ```bash
+       python3 instagram_dashboard/tag_posts.py --apply - <<'EOF'
+       { "<post_id>": { ... } }
+       EOF
+       ```
+     * This validates tags, merges ONLY missing fields into `instagram_dashboard/data/metadata.json` (preserving all existing values unless `--recalculate` is passed), and automatically rebuilds `dashboard_data.js`.
+
 ## 4. Outliers, Selective Script Tear-Down, Demographics & Follower Conversion
 
 `analytics_query.py` now also outputs three high-signal modules alongside group statistics:

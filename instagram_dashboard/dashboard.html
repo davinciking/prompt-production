@@ -97,12 +97,28 @@ tr.click{cursor:pointer}
 .thumb{width:34px;height:44px;border-radius:6px;object-fit:cover;background:var(--grid);display:inline-block;vertical-align:middle}
 .cap{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* Badges */
+/* Badges & Tags */
 .badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid var(--grid)}
 .badge.ok{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,transparent);background:color-mix(in srgb,var(--green) 10%,transparent)}
 .badge.lock{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 12%,transparent)}
 .badge.no{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent);background:color-mix(in srgb,var(--red) 10%,transparent)}
 .badge.fmt{color:var(--ink2);background:var(--bg)}
+.tag-wrap{display:flex;flex-wrap:wrap;gap:4px;max-width:300px;white-space:normal}
+.tag-pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;padding:2px 7px;border-radius:99px;border:1px solid var(--grid);background:var(--bg);color:var(--ink2);line-height:1.35}
+.tag-pill.gen{border-color:color-mix(in srgb,var(--accent) 40%,transparent);background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent)}
+.tag-pill.spec{border-color:color-mix(in srgb,var(--accent2) 40%,transparent);background:color-mix(in srgb,var(--accent2) 10%,transparent);color:var(--accent2)}
+.tag-pill.style{border-color:color-mix(in srgb,var(--teal) 40%,transparent);background:color-mix(in srgb,var(--teal) 10%,transparent);color:var(--teal)}
+.tag-pill.more{color:var(--muted);font-weight:600}
+
+/* Paired Tag Grid (Drawer) */
+.tag-pair-head{display:grid;grid-template-columns:1fr 1.25fr;gap:10px;padding:0 2px 6px;border-bottom:1px solid var(--grid);margin-bottom:8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.tag-pair-row{display:grid;grid-template-columns:1fr 1.25fr;gap:10px;margin-bottom:8px;align-items:stretch}
+.tag-cell{background:var(--bg);border:1px solid var(--grid);border-radius:9px;padding:8px 10px}
+.tag-cell .tl{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:3px}
+.tag-cell .tv{font-size:12.5px;color:var(--ink);word-break:break-word;line-height:1.4}
+.tag-cell .tv.empty-v{color:var(--muted);font-style:italic}
+.tag-single-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.sel{font:inherit;font-size:12.5px;padding:6px 9px;border-radius:9px;border:1px solid var(--grid);background:var(--bg);color:var(--ink)}
 
 /* Tooltip */
 #tip{position:fixed;z-index:9999;max-width:320px;background:#111827;color:#f9fafb;padding:9px 11px;border-radius:9px;font-size:12px;line-height:1.45;pointer-events:none;box-shadow:0 10px 25px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);opacity:0;transition:opacity .1s}
@@ -111,7 +127,7 @@ tr.click{cursor:pointer}
 
 /* Drawer */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,94vw);background:var(--card);border-left:1px solid var(--grid);z-index:51;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.2)}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,95vw);background:var(--card);border-left:1px solid var(--grid);z-index:51;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.2)}
 .drawer-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--grid)}
 .drawer-body{flex:1;overflow:auto;padding:16px 18px}
 .drawer-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--grid)}
@@ -152,6 +168,7 @@ details.raw pre{max-height:360px;overflow:auto;font-size:11.5px;margin:8px 0 0;w
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-tab="overview">Overview &amp; Daily Trends</button>
     <button role="tab" data-tab="content">All Content</button>
+    <button role="tab" data-tab="tags">Stats by Tag</button>
     <button role="tab" data-tab="audience">Audience &amp; Breakdowns</button>
     <button role="tab" data-tab="constraints">API Constraints &amp; Raw Data</button>
   </nav>
@@ -266,8 +283,97 @@ let activeTab = (location.hash || '').slice(1) || localStorage.getItem('ig_v2_ta
 let selectedDailyMetric = localStorage.getItem('ig_v2_metric') || 'views';
 let contentFmt = 'ALL';
 let contentSearch = '';
+let contentTagDim = '';
+let contentTagVal = '';
 let contentSort = {k: 'timestamp', dir: -1};
 let dailySort = {k: 'date', dir: -1};
+
+/* ============================================================ Unified Tag Schema */
+const PAIRED_TAGS = [
+  { gen: {k:'subject_archetype', l:'Subject Archetype'}, spec: {k:'featured_person', l:'Featured Person(s)', list:true} },
+  { gen: {k:'clothing_type', l:'Clothing Type', list:true}, spec: {k:'specific_garments', l:'Specific Garments', list:true} },
+  { gen: {k:'brand_tier', l:'Brand Tier'}, spec: {k:'featured_brands', l:'Featured Brands', list:true} },
+  { gen: {k:'event_type', l:'Event Type'}, spec: {k:'specific_events', l:'Specific Events', list:true} },
+  { gen: {k:'geographic_origin', l:'Geographic Origin'}, spec: {k:'event_location', l:'Event Location(s)', list:true} },
+  { gen: {k:'hook_category', l:'Hook Category'}, spec: {k:'text_hook', l:'On-Screen Text Hook'} },
+  { gen: {k:'audio_style', l:'Audio Style'}, spec: {k:'specific_music', l:'Specific Music / Audio'} },
+  { gen: {k:'pre_post_hype', l:'Pre-Post Hype'}, spec: {k:'pre_post_hype_context', l:'Pre-Post Hype Context', textarea:true} },
+];
+
+const SINGLE_TAGS = [
+  {k:'pillar', l:'Content Pillar', scope:'topic'},
+  {k:'cultural_angle', l:'Cultural Angle', scope:'topic'},
+  {k:'price_accessibility', l:'Price Accessibility', scope:'topic'},
+  {k:'tone', l:'Tone', scope:'style'},
+  {k:'visual_style', l:'Visual Style', scope:'style'},
+  {k:'ace_prop_interaction', l:'Ace Prop Interaction', scope:'style'},
+  {k:'value_mechanic', l:'Value Mechanic', scope:'style'},
+  {k:'cta_type', l:'CTA Type', scope:'style'},
+  {k:'caption_style', l:'Caption Style', scope:'style'},
+  {k:'pacing_wpm_bucket', l:'Pacing (WPM)', scope:'style'},
+  {k:'has_companion_drop', l:'Companion Drop', scope:'style'},
+  {k:'length_s', l:'Reel Length (s)', type:'number', scope:'prod'},
+  {k:'prompt_ref', l:'Production Pack File', scope:'prod', wide:true},
+  {k:'notes', l:'Notes', textarea:true, scope:'prod', wide:true},
+];
+
+const LIST_TAG_KEYS = new Set(['featured_person','clothing_type','specific_garments','featured_brands','specific_events','event_location']);
+const TAG_DIMENSIONS = [
+  {group:'General Topic Tags', items:[
+    {k:'pillar', l:'Content Pillar'},
+    {k:'subject_archetype', l:'Subject Archetype'},
+    {k:'clothing_type', l:'Clothing Type'},
+    {k:'brand_tier', l:'Brand Tier'},
+    {k:'event_type', l:'Event Type'},
+    {k:'geographic_origin', l:'Geographic Origin'},
+    {k:'price_accessibility', l:'Price Accessibility'},
+    {k:'cultural_angle', l:'Cultural Angle'},
+    {k:'pre_post_hype', l:'Pre-Post Hype'},
+  ]},
+  {group:'Specific Entity Tags', items:[
+    {k:'featured_person', l:'Featured Person(s)'},
+    {k:'featured_brands', l:'Featured Brands'},
+    {k:'specific_garments', l:'Specific Garments'},
+    {k:'specific_events', l:'Specific Events'},
+    {k:'event_location', l:'Event Location(s)'},
+  ]},
+  {group:'General Style & Execution Tags', items:[
+    {k:'tone', l:'Tone'},
+    {k:'hook_category', l:'Hook Category'},
+    {k:'visual_style', l:'Visual Style'},
+    {k:'audio_style', l:'Audio Style'},
+    {k:'ace_prop_interaction', l:'Ace Prop Interaction'},
+    {k:'value_mechanic', l:'Value Mechanic'},
+    {k:'cta_type', l:'CTA Type'},
+    {k:'caption_style', l:'Caption Style'},
+    {k:'pacing_wpm_bucket', l:'Pacing (WPM)'},
+    {k:'has_companion_drop', l:'Companion Drop'},
+  ]},
+  {group:'Specific Execution Tags', items:[
+    {k:'text_hook', l:'On-Screen Text Hook'},
+    {k:'specific_music', l:'Specific Music / Audio'},
+  ]},
+];
+const ALL_TAG_DIM_MAP = Object.fromEntries(TAG_DIMENSIONS.flatMap(g => g.items.map(i => [i.k, i.l])));
+const tagValsOf = (meta, k) => {
+  const v = (meta || {})[k];
+  if (Array.isArray(v)) return v.map(x => String(x).trim()).filter(Boolean);
+  if (v == null || String(v).trim() === '') return [];
+  return [String(v).trim()];
+};
+const allMetaSearchText = meta => Object.entries(meta || {})
+  .filter(([k]) => k !== 'tagged_at')
+  .flatMap(([, v]) => Array.isArray(v) ? v : [v])
+  .filter(Boolean).join(' ').toLowerCase();
+
+let tagTabDim = localStorage.getItem('ig_v2_tagdim') || 'featured_person';
+let tagTabMetric = localStorage.getItem('ig_v2_tagmetric') || 'reach';
+let tagTabAgg = localStorage.getItem('ig_v2_tagagg') || 'avg';
+let tagTabFmt = 'ALL';
+let tagTabFilterDim = '';
+let tagTabFilterVal = '';
+let tagTabSelected = null; // null = all values selected for current dim
+let tagTabSort = {k: 'primary', dir: -1};
 
 async function loadData(){
   try {
@@ -573,21 +679,48 @@ function renderOverview(){
 }
 
 /* ============================================================ TAB 2 · All Content */
+function renderPostTagPills(m){
+  const picks = [
+    {k:'pillar', cls:'gen', max:1},
+    {k:'featured_brands', cls:'spec', max:2},
+    {k:'featured_person', cls:'spec', max:2},
+    {k:'hook_category', cls:'style', max:1},
+    {k:'pre_post_hype', cls:'gen', max:1},
+  ];
+  const shown = [];
+  for (const p of picks){
+    for (const v of tagValsOf(m, p.k).slice(0, p.max)){
+      shown.push({k: p.k, v, cls: p.cls});
+    }
+  }
+  const totalTags = Object.keys(ALL_TAG_DIM_MAP).reduce((s, k) => s + tagValsOf(m, k).length, 0);
+  const extra = Math.max(0, totalTags - shown.length);
+  if (!shown.length) return '<span class="sub">Untagged</span>';
+  return `<div class="tag-wrap">${shown.map(t => `<span class="tag-pill ${t.cls}" data-tagjump-k="${esc(t.k)}" data-tagjump-v="${esc(t.v)}" title="${esc(ALL_TAG_DIM_MAP[t.k] || t.k)}: ${esc(t.v)} (click to filter)">${esc(t.v)}</span>`).join('')}${extra ? `<span class="tag-pill more">+${extra} more</span>` : ''}</div>`;
+}
+
 function renderContent(){
   const all = enrichedMedia();
   const q = contentSearch.toLowerCase();
+
+  // Build available tag values for the selected tag dimension filter
+  const dimValues = contentTagDim ? [...new Set(all.flatMap(p => tagValsOf(p.meta, contentTagDim)))].sort() : [];
+  if (contentTagVal && !dimValues.includes(contentTagVal)) contentTagVal = '';
+
   const filtered = all.filter(p => {
     if (contentFmt === 'REELS' && p.product_type !== 'REELS') return false;
     if (contentFmt === 'CAROUSEL' && p.media_type !== 'CAROUSEL_ALBUM') return false;
     if (contentFmt === 'FEED' && (p.product_type !== 'FEED' || p.media_type === 'CAROUSEL_ALBUM')) return false;
     if (contentFmt === 'STORY' && p.product_type !== 'STORY') return false;
-    if (q && ![p.caption, p.shortcode, p.format, p.meta.pillar, p.meta.hook_category, p.meta.notes].join(' ').toLowerCase().includes(q)) return false;
+    if (contentTagDim && contentTagVal && !tagValsOf(p.meta, contentTagDim).includes(contentTagVal)) return false;
+    if (q && ![p.caption, p.shortcode, p.format, allMetaSearchText(p.meta)].join(' ').toLowerCase().includes(q)) return false;
     return true;
   });
 
   const cols = [
     {k:'timestamp', l:'Date', left:true, v:p=>p.timestamp||'', f:p=>esc(fmtDate(p.date))},
     {k:'format', l:'Format', left:true, v:p=>p.format, f:p=>`<span class="badge fmt">${esc(p.format)}</span>`},
+    {k:'tags', l:'Tags', left:true, v:p=>(p.meta.pillar||'')+' '+(p.meta.featured_brands||[]).join(','), f:p=>renderPostTagPills(p.meta)},
     {k:'views', l:'Views', g:'views', v:p=>num(p.views), f:p=>fmtN(num(p.views))},
     {k:'reach', l:'Reach', g:'reach_daily', v:p=>num(p.reach), f:p=>fmtN(num(p.reach))},
     {k:'likes', l:'Likes', g:'likes', v:p=>num(p.likes), f:p=>fmtN(num(p.likes))},
@@ -619,15 +752,29 @@ function renderContent(){
       <div class="card-head">
         <div>
           <h2>All Content (${filtered.length} of ${all.length})</h2>
-          <div class="sub">Includes Reels, Carousels, Feed posts, and cached Stories. Click any row to inspect all metrics &amp; edit metadata (used by the Analytics Agent). Hover column headers for formulas.</div>
+          <div class="sub">Includes Reels, Carousels, Feed posts, and cached Stories. Click any row to inspect full General + Specific tags, or click any tag pill to filter.</div>
         </div>
-        <button class="btn" id="csvBtn">Download CSV</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="goTagsBtn">Stats by Tag →</button>
+          <button class="btn" id="csvBtn">Download CSV</button>
+        </div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">
         <div class="pills" style="margin:0" id="fmtPills">
           ${fmts.map(([k,l]) => `<button class="pill" data-fk="${k}" aria-pressed="${contentFmt===k}">${esc(l)}</button>`).join('')}
         </div>
-        <input id="cSearch" type="search" value="${esc(contentSearch)}" placeholder="Search captions, pillars, hooks…" style="margin-left:auto;min-width:220px;padding:6px 10px;border-radius:9px;border:1px solid var(--grid);background:var(--bg);color:var(--ink);font:inherit;font-size:13px">
+        <select id="cTagDim" class="sel" aria-label="Filter by tag type">
+          <option value="">Filter by tag…</option>
+          ${TAG_DIMENSIONS.map(g => `<optgroup label="${esc(g.group)}">${g.items.map(i => `<option value="${esc(i.k)}" ${contentTagDim===i.k?'selected':''}>${esc(i.l)}</option>`).join('')}</optgroup>`).join('')}
+        </select>
+        ${contentTagDim ? `
+          <select id="cTagVal" class="sel" aria-label="Filter by tag value">
+            <option value="">All values (${dimValues.length})</option>
+            ${dimValues.map(v => `<option value="${esc(v)}" ${contentTagVal===v?'selected':''}>${esc(v)}</option>`).join('')}
+          </select>
+          <button class="btn" id="cTagClear" style="padding:5px 9px">Clear tag</button>
+        ` : ''}
+        <input id="cSearch" type="search" value="${esc(contentSearch)}" placeholder="Search captions, people, brands, tags…" style="margin-left:auto;min-width:230px;padding:6px 10px;border-radius:9px;border:1px solid var(--grid);background:var(--bg);color:var(--ink);font:inherit;font-size:13px">
       </div>
       <div class="tablewrap">
         <table>
@@ -641,34 +788,75 @@ function renderContent(){
   `;
 
   document.querySelectorAll('#fmtPills button').forEach(b => b.onclick = () => { contentFmt = b.dataset.fk; renderContent(); });
+  $('#cTagDim').onchange = e => { contentTagDim = e.target.value; contentTagVal = ''; renderContent(); };
+  if ($('#cTagVal')) $('#cTagVal').onchange = e => { contentTagVal = e.target.value; renderContent(); };
+  if ($('#cTagClear')) $('#cTagClear').onclick = () => { contentTagDim = ''; contentTagVal = ''; renderContent(); };
+  $('#goTagsBtn').onclick = () => go('tags');
   $('#cSearch').oninput = e => { contentSearch = e.target.value; const pos = e.target.selectionStart; renderContent(); const i = $('#cSearch'); i.focus(); i.setSelectionRange(pos, pos); };
   document.querySelectorAll('[data-csort]').forEach(th => th.onclick = () => {
     const k = th.dataset.csort;
     if (contentSort.k === k) contentSort.dir *= -1; else { contentSort.k = k; contentSort.dir = -1; }
     renderContent();
   });
-  document.querySelectorAll('tr[data-pid]').forEach(tr => tr.onclick = () => openPostDrawer(tr.dataset.pid));
+  document.querySelectorAll('[data-tagjump-k]').forEach(el => el.onclick = e => {
+    e.stopPropagation();
+    contentTagDim = el.dataset.tagjumpK;
+    contentTagVal = el.dataset.tagjumpV;
+    renderContent();
+  });
+  document.querySelectorAll('tr[data-pid]').forEach(tr => tr.onclick = () => openPostDrawer(tr.dataset.pid, false));
   $('#csvBtn').onclick = () => {
-    const head = ['timestamp','format','permalink','views','reach','likes','comments','shares','saved','reposts','total_interactions','profile_visits','follows','avg_watch_ms','reels_skip_rate','est_completion','shares_per_1k','saves_per_1k','caption'];
-    const csv = [head, ...filtered.map(p => [p.timestamp,p.format,p.permalink,p.views,p.reach,p.likes,p.comments,p.shares,p.saved,p.reposts,p.total_interactions,p.profile_visits,p.follows,p.ig_reels_avg_watch_time,p.reels_skip_rate,p.completion?.toFixed(3),p.sharesRate?.toFixed(2),p.savesRate?.toFixed(2),(p.caption||'').replace(/\s+/g,' ')])].map(r => r.map(v => '"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+    const head = ['timestamp','format','permalink','views','reach','likes','comments','shares','saved','reposts','total_interactions','profile_visits','follows','avg_watch_ms','reels_skip_rate','est_completion','shares_per_1k','saves_per_1k','pillar','subject_archetype','featured_person','brand_tier','featured_brands','clothing_type','specific_garments','hook_category','pre_post_hype','caption'];
+    const csv = [head, ...filtered.map(p => [p.timestamp,p.format,p.permalink,p.views,p.reach,p.likes,p.comments,p.shares,p.saved,p.reposts,p.total_interactions,p.profile_visits,p.follows,p.ig_reels_avg_watch_time,p.reels_skip_rate,p.completion?.toFixed(3),p.sharesRate?.toFixed(2),p.savesRate?.toFixed(2),p.meta.pillar||'',p.meta.subject_archetype||'',tagValsOf(p.meta,'featured_person').join('; '),p.meta.brand_tier||'',tagValsOf(p.meta,'featured_brands').join('; '),tagValsOf(p.meta,'clothing_type').join('; '),tagValsOf(p.meta,'specific_garments').join('; '),p.meta.hook_category||'',p.meta.pre_post_hype||'',(p.caption||'').replace(/\s+/g,' ')])].map(r => r.map(v => '"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download = 'instagram_content.csv'; a.click();
   };
 }
 
-function openPostDrawer(id){
+function openPostDrawer(id, editMode = false){
   const p = enrichedMedia().find(x => x.id === id); if (!p) return;
   const m = p.meta || {};
-  const field = (k, label, ph='', type='text') => `<div class="field"><label>${esc(label)}</label><input data-k="${k}" type="${type}" value="${esc(m[k] ?? '')}" placeholder="${esc(ph)}" ${!EDIT?'disabled':''}></div>`;
+  const fmtVal = v => Array.isArray(v) ? v.join(', ') : (v ?? '');
+
+  const renderCell = (spec, isEdit, pillCls = '') => {
+    const val = m[spec.k];
+    if (isEdit){
+      const raw = fmtVal(val);
+      const hint = spec.list ? 'Comma-separated values' : '';
+      if (spec.textarea){
+        return `<div class="field" style="margin:0"><label>${esc(spec.l)}</label><textarea data-k="${esc(spec.k)}" placeholder="${esc(hint)}">${esc(raw)}</textarea></div>`;
+      }
+      return `<div class="field" style="margin:0"><label>${esc(spec.l)}</label><input data-k="${esc(spec.k)}" type="${spec.type || 'text'}" value="${esc(raw)}" placeholder="${esc(hint)}"></div>`;
+    }
+    const vals = tagValsOf(m, spec.k);
+    let body = `<div class="tv empty-v">—</div>`;
+    if (vals.length){
+      if (spec.list || pillCls){
+        body = `<div class="tag-wrap" style="max-width:none;margin-top:2px">${vals.map(v => `<span class="tag-pill ${pillCls}">${esc(v)}</span>`).join('')}</div>`;
+      } else {
+        body = `<div class="tv">${esc(vals[0])}</div>`;
+      }
+    }
+    return `<div class="tag-cell"><div class="tl">${esc(spec.l)}</div>${body}</div>`;
+  };
+
+  // Capture any extra unknown keys so nothing stored in metadata.json is ever hidden
+  const knownKeys = new Set([
+    ...PAIRED_TAGS.flatMap(r => [r.gen.k, r.spec.k]),
+    ...SINGLE_TAGS.map(s => s.k),
+    'experiment','variant','tagged_at','cta','audio'
+  ]);
+  const extraKeys = Object.keys(m).filter(k => !knownKeys.has(k) && tagValsOf(m, k).length > 0);
+
   $('#drawerTitle').textContent = `${p.format} · ${p.shortcode || p.id}`;
   $('#drawerBody').innerHTML = `
     <div style="display:flex;gap:12px;margin-bottom:14px">
       ${p.thumbnail?`<img src="${esc(p.thumbnail)}" style="width:64px;height:84px;object-fit:cover;border-radius:10px" referrerpolicy="no-referrer">`:''}
       <div>
         <div class="sub">${esc(fmtDate(p.date))} · ${p.permalink?`<a href="${esc(p.permalink)}" target="_blank" rel="noopener">Open on Instagram ↗</a>`:''}</div>
-        <div style="font-size:12.5px;margin-top:4px">${esc((p.caption||'No caption').slice(0,180))}</div>
+        <div style="font-size:12.5px;margin-top:4px">${esc((p.caption||'No caption').slice(0,220))}</div>
       </div>
     </div>
-    <div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
+    <div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
       <div class="kpi" ${tipAttr('views')}><div class="label">Views</div><div class="val" style="font-size:18px">${fmtN(num(p.views))}</div></div>
       <div class="kpi" ${tipAttr('reach_daily')}><div class="label">Reach</div><div class="val" style="font-size:18px">${fmtN(num(p.reach))}</div></div>
       <div class="kpi" ${tipAttr('reposts')}><div class="label">Reposts</div><div class="val" style="font-size:18px">${fmtN(num(p.reposts))}</div></div>
@@ -676,44 +864,383 @@ function openPostDrawer(id){
       <div class="kpi" ${tipAttr('shares')}><div class="label">Shares</div><div class="val" style="font-size:18px">${fmtN(num(p.shares))}</div></div>
       <div class="kpi" ${tipAttr('saves')}><div class="label">Saves</div><div class="val" style="font-size:18px">${fmtN(num(p.saved))}</div></div>
     </div>
-    <h3 style="margin:12px 0 8px;font-size:13.5px">Post Metadata (Used by Analytics Agent)</h3>
-    <div class="frow">
-      ${field('length_s', 'Reel length (seconds)', 'e.g. 45', 'number')}
-      ${field('pillar', 'Content pillar', 'e.g. Hidden Brand Lore')}
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 10px">
+      <div>
+        <h3 style="margin:0;font-size:14px">Post Tags &amp; Metadata</h3>
+        <div class="sub">${editMode ? 'Editing all tags — list fields accept comma-separated values.' : 'Unified tags used by the Analytics Agent. Click "Manually correct tags" below to edit.'}</div>
+      </div>
+      ${m.tagged_at ? `<span class="badge fmt" title="Last tagged: ${esc(m.tagged_at)}">AI Tagged</span>` : ''}
     </div>
-    <div class="frow">
-      ${field('clothing_type', 'Clothing type', 'e.g. Footwear, Outerwear')}
-      ${field('event_type', 'Event type', 'e.g. NBA Tunnel')}
+
+    <div class="tag-pair-head">
+      <div>General Tag</div>
+      <div>Related Specific Tag(s)</div>
     </div>
-    <div class="frow">
-      ${field('event_location', 'Event location', 'e.g. Los Angeles, Tokyo')}
-      ${field('featured_person', 'Featured person', 'e.g. Devin Booker')}
+    ${PAIRED_TAGS.map(pair => `
+      <div class="tag-pair-row">
+        ${renderCell(pair.gen, editMode, 'gen')}
+        ${renderCell(pair.spec, editMode, pair.spec.textarea ? '' : 'spec')}
+      </div>
+    `).join('')}
+
+    <h4 style="margin:14px 0 8px;font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">Standardized Tags &amp; Production Details</h4>
+    <div class="tag-single-grid">
+      ${SINGLE_TAGS.map(s => `<div style="${s.wide ? 'grid-column:1 / -1' : ''}">${renderCell(s, editMode, s.scope === 'style' ? 'style' : (s.scope === 'topic' ? 'gen' : ''))}</div>`).join('')}
+      ${extraKeys.map(k => `<div>${renderCell({k, l: k.replace(/_/g,' ')}, editMode, '')}</div>`).join('')}
     </div>
-    <div class="frow">
-      ${field('hook_category', 'Visual hook category', 'e.g. Toothpick shift + bold take')}
-      ${field('text_hook', 'On-screen text hook', 'e.g. Clout is rented')}
-    </div>
-    <div class="frow">
-      ${field('cta', 'Call to action', 'e.g. Save the blueprint')}
-      ${field('audio', 'Audio style', 'e.g. Deadpan studio voiceover')}
-    </div>
-    ${field('prompt_ref', 'Production pack file (prompt_ref)', 'content-marketing-workspace/...md')}
-    <div class="field"><label>Notes</label><textarea data-k="notes" ${!EDIT?'disabled':''}>${esc(m.notes || '')}</textarea></div>
   `;
-  $('#drawerFoot').innerHTML = EDIT ? `<button class="btn" id="dCancel">Cancel</button><button class="btn primary" id="dSave">Save metadata</button>` : `<button class="btn" id="dCancel">Close</button>`;
+
+  if (EDIT && editMode){
+    $('#drawerFoot').innerHTML = `<button class="btn" id="dCancelEdit">Cancel</button><button class="btn primary" id="dSave">Save tags</button>`;
+    $('#dCancelEdit').onclick = () => openPostDrawer(id, false);
+    $('#dSave').onclick = async () => {
+      const fields = {};
+      $('#drawerBody').querySelectorAll('[data-k]').forEach(el => {
+        const k = el.dataset.k;
+        const raw = el.value.trim();
+        if (raw === ''){
+          fields[k] = null;
+        } else if (LIST_TAG_KEYS.has(k)){
+          const arr = raw.split(',').map(x => x.trim()).filter(Boolean);
+          fields[k] = arr.length ? arr : null;
+        } else {
+          fields[k] = raw;
+        }
+      });
+      try {
+        const r = await fetch('/api/metadata', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, fields})});
+        const j = await r.json();
+        if (!j.ok) throw new Error(j.error || 'Save failed');
+        DATA.metadata[id] = j.metadata[id] || {};
+        render();
+        openPostDrawer(id, false);
+        toast('Tags saved');
+      } catch (err){ toast(err.message); }
+    };
+  } else {
+    $('#drawerFoot').innerHTML = `${EDIT ? `<button class="btn primary" id="dManualEdit">Manually correct tags</button>` : ''}<button class="btn" id="dCancel">Close</button>`;
+    $('#dCancel').onclick = closeDrawer;
+    if ($('#dManualEdit')) $('#dManualEdit').onclick = () => openPostDrawer(id, true);
+  }
   $('#scrim').hidden = false; $('#drawer').hidden = false;
-  $('#dCancel').onclick = closeDrawer;
-  if ($('#dSave')) $('#dSave').onclick = async () => {
-    const fields = {};
-    $('#drawerBody').querySelectorAll('[data-k]').forEach(el => { fields[el.dataset.k] = el.value.trim() === '' ? null : el.value.trim(); });
-    try {
-      const r = await fetch('/api/metadata', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, fields})});
-      const j = await r.json();
-      if (!j.ok) throw new Error(j.error || 'Save failed');
-      DATA.metadata[id] = j.metadata[id] || {};
-      closeDrawer(); render(); toast('Metadata saved');
-    } catch (err){ toast(err.message); }
-  };
+}
+
+/* ============================================================ TAB 3 · Stats by Tag */
+const TAG_METRICS = [
+  {k:'reach', l:'Reach', g:'reach_daily', v:p=>num(p.reach), f:fmtN},
+  {k:'views', l:'Views', g:'views', v:p=>num(p.views), f:fmtN},
+  {k:'likes', l:'Likes', g:'likes', v:p=>num(p.likes), f:fmtN},
+  {k:'comments', l:'Comments', g:'comments', v:p=>num(p.comments), f:fmtN},
+  {k:'shares', l:'Shares', g:'shares', v:p=>num(p.shares), f:fmtN},
+  {k:'saved', l:'Saves', g:'saves', v:p=>num(p.saved), f:fmtN},
+  {k:'total_interactions', l:'Interactions', g:'total_interactions', v:p=>num(p.total_interactions), f:fmtN},
+  {k:'sharesRate', l:'Shares / 1K Reach', g:'shares_rate', v:p=>p.sharesRate, f:fmt1},
+  {k:'savesRate', l:'Saves / 1K Reach', g:'saves_rate', v:p=>p.savesRate, f:fmt1},
+  {k:'completion', l:'Est. Completion', g:'completion', v:p=>p.completion, f:fmtPct},
+  {k:'skip', l:'3s Skip Rate', g:'skip_rate', v:p=>p.skip, f:fmtPct, lowerBetter:true},
+];
+
+function calcStats(vals){
+  const nums = vals.filter(v => v != null && isFinite(v)).sort((a,b) => a - b);
+  if (!nums.length) return {n:0, avg:null, med:null, min:null, max:null};
+  const sum = nums.reduce((s,v) => s + v, 0);
+  const mid = Math.floor(nums.length / 2);
+  const med = nums.length % 2 ? nums[mid] : (nums[mid-1] + nums[mid]) / 2;
+  return {n: nums.length, avg: sum / nums.length, med, min: nums[0], max: nums[nums.length-1]};
+}
+
+function renderStatsByTag(){
+  const all = enrichedMedia();
+
+  // Secondary cross-filter options
+  const filterDimVals = tagTabFilterDim ? [...new Set(all.flatMap(p => tagValsOf(p.meta, tagTabFilterDim)))].sort() : [];
+  if (tagTabFilterVal && !filterDimVals.includes(tagTabFilterVal)) tagTabFilterVal = '';
+
+  const basePosts = all.filter(p => {
+    if (tagTabFmt === 'REELS' && p.product_type !== 'REELS') return false;
+    if (tagTabFmt === 'CAROUSEL' && p.media_type !== 'CAROUSEL_ALBUM') return false;
+    if (tagTabFmt === 'FEED' && (p.product_type !== 'FEED' || p.media_type === 'CAROUSEL_ALBUM')) return false;
+    if (tagTabFmt === 'STORY' && p.product_type !== 'STORY') return false;
+    if (tagTabFilterDim && tagTabFilterVal && !tagValsOf(p.meta, tagTabFilterDim).includes(tagTabFilterVal)) return false;
+    return true;
+  });
+
+  // Group posts by tagTabDim (list-valued tags contribute to each tag value they contain)
+  const groupsMap = new Map();
+  for (const p of basePosts){
+    const vals = tagValsOf(p.meta, tagTabDim);
+    for (const v of vals){
+      if (!groupsMap.has(v)) groupsMap.set(v, []);
+      groupsMap.get(v).push(p);
+    }
+  }
+  const allDimValues = [...groupsMap.keys()].sort((a,b) => (groupsMap.get(b).length - groupsMap.get(a).length) || a.localeCompare(b));
+
+  // Maintain subset selection
+  if (tagTabSelected === null){
+    tagTabSelected = new Set(allDimValues);
+  } else {
+    // Keep only values still present in this dim; if empty and dim has values, default to all
+    const valid = new Set([...tagTabSelected].filter(v => allDimValues.includes(v)));
+    tagTabSelected = valid;
+  }
+
+  const mDef = TAG_METRICS.find(m => m.k === tagTabMetric) || TAG_METRICS[0];
+  const aggKey = tagTabAgg === 'med' ? 'med' : 'avg';
+
+  // Compute baseline across all basePosts
+  const baseStat = calcStats(basePosts.map(mDef.v));
+  const baseVal = baseStat[aggKey];
+
+  // Build rows for selected tag values
+  const rows = [...tagTabSelected].map(val => {
+    const posts = groupsMap.get(val) || [];
+    const primary = calcStats(posts.map(mDef.v));
+    const stats = {};
+    for (const m of TAG_METRICS){
+      stats[m.k] = calcStats(posts.map(m.v));
+    }
+    return {
+      val, posts, n: posts.length, primary, stats,
+      primaryVal: primary[aggKey],
+      points: posts.map(p => ({id: p.id, label: `${p.format} · ${p.shortcode || p.id}`, v: mDef.v(p)})).filter(pt => pt.v != null),
+    };
+  });
+
+  // Sort rows
+  rows.sort((a,b) => {
+    const getSort = r => {
+      if (tagTabSort.k === 'val') return r.val;
+      if (tagTabSort.k === 'n') return r.n;
+      if (tagTabSort.k === 'primary') return r.primaryVal;
+      return r.stats[tagTabSort.k]?.[aggKey];
+    };
+    const x = getSort(a), y = getSort(b);
+    if (x == null) return 1; if (y == null) return -1;
+    return (x > y ? 1 : x < y ? -1 : 0) * tagTabSort.dir;
+  });
+
+  // Subset aggregate across unique posts matching ANY selected tag
+  const subsetPostIds = new Set(rows.flatMap(r => r.posts.map(p => p.id)));
+  const subsetPosts = basePosts.filter(p => subsetPostIds.has(p.id));
+  const subsetPrimary = calcStats(subsetPosts.map(mDef.v));
+  const subsetStats = Object.fromEntries(TAG_METRICS.map(m => [m.k, calcStats(subsetPosts.map(m.v))]));
+
+  // Visual 1: Comparison Bar Chart + Visual 2: Distribution Strip Plot (SVG)
+  const maxVal = Math.max(
+    0.0001,
+    baseVal || 0,
+    ...rows.map(r => r.primary.max ?? r.primaryVal ?? 0)
+  );
+
+  const barChartHtml = rows.length ? `
+    <div style="display:flex;flex-direction:column;gap:10px">
+      ${rows.map(r => {
+        const val = r.primaryVal;
+        const pct = val != null ? Math.min(100, (val / maxVal) * 100) : 0;
+        const basePct = baseVal != null ? Math.min(100, (baseVal / maxVal) * 100) : null;
+        const nBadge = r.n >= 5
+          ? `<span class="badge ok" title="Meets n>=5 observational sample threshold">n=${r.n}</span>`
+          : `<span class="badge lock" title="Below n>=5 threshold — directional only">n=${r.n}</span>`;
+        return `
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;margin-bottom:4px">
+              <span style="font-weight:600;display:flex;align-items:center;gap:6px">${esc(r.val)} ${nBadge}</span>
+              <span style="font-variant-numeric:tabular-nums"><b>${mDef.f(val)}</b> <span class="sub">(avg ${mDef.f(r.primary.avg)} · med ${mDef.f(r.primary.med)})</span></span>
+            </div>
+            <div style="position:relative;height:14px;background:var(--grid);border-radius:99px;overflow:visible">
+              <div style="height:100%;width:${pct.toFixed(1)}%;background:var(--accent);border-radius:99px;transition:width .2s"></div>
+              ${basePct != null ? `<div title="Baseline (${tagTabAgg === 'med' ? 'median' : 'avg'} across ${basePosts.length} filtered posts): ${mDef.f(baseVal)}" style="position:absolute;top:-3px;bottom:-3px;left:${basePct.toFixed(1)}%;width:2px;background:var(--amber);border-radius:2px"></div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('')}
+      ${baseVal != null ? `<div class="sub" style="margin-top:4px"><span style="display:inline-block;width:10px;height:3px;background:var(--amber);vertical-align:middle;margin-right:5px"></span>Amber marker = overall ${tagTabAgg === 'med' ? 'median' : 'average'} (${mDef.f(baseVal)}) across ${basePosts.length} filtered posts.</div>` : ''}
+    </div>
+  ` : `<div class="empty">Select at least one tag value above to compare performance.</div>`;
+
+  const distRows = rows.filter(r => r.points.length > 0);
+  const stripH = Math.max(120, distRows.length * 40 + 44);
+  const padL = 170, padR = 24, padT = 18, padB = 26, W = 620;
+  const xPos = v => padL + (v / maxVal) * (W - padL - padR);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(t => ({t, v: maxVal * t, x: padL + t * (W - padL - padR)}));
+
+  const distChartHtml = distRows.length ? `
+    <div class="chart-box">
+      <svg viewBox="0 0 ${W} ${stripH}" role="img" aria-label="Distribution of ${esc(mDef.l)} by ${esc(ALL_TAG_DIM_MAP[tagTabDim] || tagTabDim)}">
+        ${ticks.map(tk => `
+          <line x1="${tk.x.toFixed(1)}" y1="${padT}" x2="${tk.x.toFixed(1)}" y2="${stripH - padB}" stroke="var(--grid)" stroke-dasharray="3 3"/>
+          <text x="${tk.x.toFixed(1)}" y="${stripH - 8}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${esc(mDef.f(tk.v))}</text>
+        `).join('')}
+        ${baseVal != null ? `<line x1="${xPos(baseVal).toFixed(1)}" y1="${padT}" x2="${xPos(baseVal).toFixed(1)}" y2="${stripH - padB}" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="4 3"/>` : ''}
+        ${distRows.map((r, idx) => {
+          const y = padT + idx * 40 + 20;
+          const xMin = xPos(r.primary.min), xMax = xPos(r.primary.max), xMed = xPos(r.primary.med), xAvg = xPos(r.primary.avg);
+          const lbl = r.val.length > 24 ? r.val.slice(0, 23) + '…' : r.val;
+          return `
+            <text x="${padL - 10}" y="${y + 4}" text-anchor="end" font-size="11.5" fill="var(--ink2)">${esc(lbl)}</text>
+            <line x1="${xMin.toFixed(1)}" y1="${y}" x2="${xMax.toFixed(1)}" y2="${y}" stroke="var(--accent2)" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+            <line x1="${xMed.toFixed(1)}" y1="${y - 9}" x2="${xMed.toFixed(1)}" y2="${y + 9}" stroke="var(--ink)" stroke-width="2"/>
+            <rect x="${(xAvg - 4).toFixed(1)}" y="${y - 4}" width="8" height="8" rx="1.5" transform="rotate(45 ${xAvg.toFixed(1)} ${y})" fill="var(--teal)"/>
+            ${r.points.map((pt, pi) => {
+              const jitter = r.points.length > 1 ? ((pi % 3) - 1) * 4 : 0;
+              return `<circle cx="${xPos(pt.v).toFixed(1)}" cy="${(y + jitter).toFixed(1)}" r="5" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5" style="cursor:pointer" data-dot-pid="${esc(pt.id)}"><title>${esc(pt.label)}: ${esc(mDef.f(pt.v))} (click to open post)</title></circle>`;
+            }).join('')}
+          `;
+        }).join('')}
+      </svg>
+    </div>
+    <div class="sub" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:6px">
+      <span><span class="dot" style="background:var(--accent);vertical-align:middle;margin-right:4px"></span>Individual post (click to inspect)</span>
+      <span><span style="display:inline-block;width:12px;height:3px;background:var(--accent2);opacity:.6;vertical-align:middle;margin-right:4px"></span>Min–Max range</span>
+      <span><span style="display:inline-block;width:2px;height:11px;background:var(--ink);vertical-align:middle;margin-right:4px"></span>Median</span>
+      <span><span style="display:inline-block;width:8px;height:8px;background:var(--teal);transform:rotate(45deg);vertical-align:middle;margin-right:5px"></span>Average</span>
+    </div>
+  ` : `<div class="empty">No numeric values available for "${esc(mDef.l)}" in the selected tag subset.</div>`;
+
+  const fmts = [['ALL','All formats'],['REELS','Reels'],['CAROUSEL','Carousels'],['FEED','Photos / Feed'],['STORY','Stories']];
+  const summaryCols = [
+    {k:'val', l: ALL_TAG_DIM_MAP[tagTabDim] || tagTabDim, left:true},
+    {k:'n', l:'Posts'},
+    {k:'views', l:'Views', g:'views', f:fmtN},
+    {k:'reach', l:'Reach', g:'reach_daily', f:fmtN},
+    {k:'likes', l:'Likes', g:'likes', f:fmtN},
+    {k:'comments', l:'Comments', g:'comments', f:fmtN},
+    {k:'shares', l:'Shares', g:'shares', f:fmtN},
+    {k:'saved', l:'Saves', g:'saves', f:fmtN},
+    {k:'sharesRate', l:'Shares/1K', g:'shares_rate', f:fmt1},
+    {k:'savesRate', l:'Saves/1K', g:'saves_rate', f:fmt1},
+    {k:'completion', l:'Est. Compl.', g:'completion', f:fmtPct},
+    {k:'skip', l:'Skip 3s', g:'skip_rate', f:fmtPct},
+  ];
+
+  $('#main').innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>Stats by Tag</h2>
+          <div class="sub">Compare distributions, averages, and medians of reach, shares, saves, and retention across any General or Specific tag subset.</div>
+        </div>
+        <div class="seg" id="tagAggSeg" role="group" aria-label="Aggregation">
+          <button data-agg="avg" aria-pressed="${tagTabAgg==='avg'}">Average</button>
+          <button data-agg="med" aria-pressed="${tagTabAgg==='med'}">Median</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">
+        <label style="font-size:12px;color:var(--muted);font-weight:600">Group by Tag:
+          <select id="tDimSel" class="sel" style="margin-left:4px">
+            ${TAG_DIMENSIONS.map(g => `<optgroup label="${esc(g.group)}">${g.items.map(i => `<option value="${esc(i.k)}" ${tagTabDim===i.k?'selected':''}>${esc(i.l)}</option>`).join('')}</optgroup>`).join('')}
+          </select>
+        </label>
+        <label style="font-size:12px;color:var(--muted);font-weight:600">Primary Metric:
+          <select id="tMetSel" class="sel" style="margin-left:4px">
+            ${TAG_METRICS.map(m => `<option value="${esc(m.k)}" ${tagTabMetric===m.k?'selected':''}>${esc(m.l)}</option>`).join('')}
+          </select>
+        </label>
+        <label style="font-size:12px;color:var(--muted);font-weight:600">Cross-Filter:
+          <select id="tFiltDim" class="sel" style="margin-left:4px">
+            <option value="">None</option>
+            ${TAG_DIMENSIONS.map(g => `<optgroup label="${esc(g.group)}">${g.items.map(i => `<option value="${esc(i.k)}" ${tagTabFilterDim===i.k?'selected':''}>${esc(i.l)}</option>`).join('')}</optgroup>`).join('')}
+          </select>
+        </label>
+        ${tagTabFilterDim ? `
+          <select id="tFiltVal" class="sel">
+            <option value="">All values</option>
+            ${filterDimVals.map(v => `<option value="${esc(v)}" ${tagTabFilterVal===v?'selected':''}>${esc(v)}</option>`).join('')}
+          </select>
+        ` : ''}
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">
+        <div class="pills" style="margin:0" id="tFmtPills">
+          ${fmts.map(([k,l]) => `<button class="pill" data-tf="${k}" aria-pressed="${tagTabFmt===k}">${esc(l)}</button>`).join('')}
+        </div>
+      </div>
+
+      <div style="padding-top:10px;border-top:1px solid var(--grid)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div style="font-size:12px;font-weight:600;color:var(--muted)">Select Tag Subset (${tagTabSelected.size} of ${allDimValues.length} values selected)</div>
+          <div style="display:flex;gap:6px">
+            <button class="btn" id="tSelAll" style="padding:4px 9px;font-size:11.5px">Select all</button>
+            <button class="btn" id="tSelNone" style="padding:4px 9px;font-size:11.5px">Clear</button>
+          </div>
+        </div>
+        <div class="pills" style="margin:0" id="tValPills">
+          ${allDimValues.length ? allDimValues.map(v => `<button class="pill" data-tv="${esc(v)}" aria-pressed="${tagTabSelected.has(v)}">${esc(v)} <span style="opacity:.7">(${groupsMap.get(v).length})</span></button>`).join('') : `<span class="sub">No posts have values for "${esc(ALL_TAG_DIM_MAP[tagTabDim] || tagTabDim)}" under the current filter.</span>`}
+        </div>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="label">Posts in Selected Subset</div><div class="val">${subsetPosts.length}</div><div class="meta">of ${basePosts.length} filtered posts</div></div>
+      <div class="kpi" ${tipAttr(mDef.g)}><div class="label">Subset Avg ${esc(mDef.l)}</div><div class="val">${mDef.f(subsetPrimary.avg)}</div><div class="meta">Baseline avg: ${mDef.f(baseStat.avg)}</div></div>
+      <div class="kpi" ${tipAttr(mDef.g)}><div class="label">Subset Median ${esc(mDef.l)}</div><div class="val">${mDef.f(subsetPrimary.med)}</div><div class="meta">Baseline med: ${mDef.f(baseStat.med)}</div></div>
+      <div class="kpi"><div class="label">Subset Range (Min – Max)</div><div class="val" style="font-size:19px">${subsetPrimary.n ? `${mDef.f(subsetPrimary.min)} – ${mDef.f(subsetPrimary.max)}` : '—'}</div><div class="meta">n=${subsetPrimary.n} with metric</div></div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <div class="card-head"><div><h2>${esc(mDef.l)} by ${esc(ALL_TAG_DIM_MAP[tagTabDim] || tagTabDim)} (${tagTabAgg === 'med' ? 'Median' : 'Average'})</h2><div class="sub">Direct comparison across your selected tag values vs. overall baseline.</div></div></div>
+        ${barChartHtml}
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Per-Post Distribution (${esc(mDef.l)})</h2><div class="sub">Spread (min–max), median, average, and individual posts inside each tag value.</div></div></div>
+        ${distChartHtml}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>Numerical Summary by Tag (${tagTabAgg === 'med' ? 'Medians' : 'Averages'})</h2>
+          <div class="sub">Full performance breakdown across every selected value of <b>${esc(ALL_TAG_DIM_MAP[tagTabDim] || tagTabDim)}</b>. Click column headers to sort.</div>
+        </div>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr>${summaryCols.map(c => `<th class="${c.left?'l':''}" data-tsort="${c.k}" ${c.g?tipAttr(c.g):''}>${esc(c.l)}${tagTabSort.k===c.k?(tagTabSort.dir>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr>
+                <td class="l"><b>${esc(r.val)}</b></td>
+                <td>${r.n}</td>
+                ${summaryCols.slice(2).map(c => `<td>${c.f(r.stats[c.k]?.[aggKey])}</td>`).join('')}
+              </tr>
+            `).join('') || `<tr><td colspan="${summaryCols.length}" class="empty">No tag values selected.</td></tr>`}
+            ${subsetPosts.length ? `
+              <tr style="background:color-mix(in srgb,var(--accent) 8%,transparent);font-weight:700">
+                <td class="l">Combined Selected Subset (unique posts)</td>
+                <td>${subsetPosts.length}</td>
+                ${summaryCols.slice(2).map(c => `<td>${c.f(subsetStats[c.k]?.[aggKey])}</td>`).join('')}
+              </tr>
+            ` : ''}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  $('#tDimSel').onchange = e => { tagTabDim = e.target.value; localStorage.setItem('ig_v2_tagdim', tagTabDim); tagTabSelected = null; renderStatsByTag(); };
+  $('#tMetSel').onchange = e => { tagTabMetric = e.target.value; localStorage.setItem('ig_v2_tagmetric', tagTabMetric); renderStatsByTag(); };
+  $('#tFiltDim').onchange = e => { tagTabFilterDim = e.target.value; tagTabFilterVal = ''; tagTabSelected = null; renderStatsByTag(); };
+  if ($('#tFiltVal')) $('#tFiltVal').onchange = e => { tagTabFilterVal = e.target.value; tagTabSelected = null; renderStatsByTag(); };
+  document.querySelectorAll('#tagAggSeg button').forEach(b => b.onclick = () => { tagTabAgg = b.dataset.agg; localStorage.setItem('ig_v2_tagagg', tagTabAgg); renderStatsByTag(); });
+  document.querySelectorAll('#tFmtPills button').forEach(b => b.onclick = () => { tagTabFmt = b.dataset.tf; tagTabSelected = null; renderStatsByTag(); });
+  document.querySelectorAll('#tValPills button').forEach(b => b.onclick = () => {
+    const v = b.dataset.tv;
+    if (tagTabSelected.has(v)) tagTabSelected.delete(v); else tagTabSelected.add(v);
+    renderStatsByTag();
+  });
+  $('#tSelAll').onclick = () => { tagTabSelected = new Set(allDimValues); renderStatsByTag(); };
+  $('#tSelNone').onclick = () => { tagTabSelected = new Set(); renderStatsByTag(); };
+  document.querySelectorAll('[data-tsort]').forEach(th => th.onclick = () => {
+    const k = th.dataset.tsort;
+    if (tagTabSort.k === k) tagTabSort.dir *= -1; else { tagTabSort.k = k; tagTabSort.dir = -1; }
+    renderStatsByTag();
+  });
+  document.querySelectorAll('[data-dot-pid]').forEach(c => c.onclick = () => openPostDrawer(c.dataset.dotPid, false));
 }
 function closeDrawer(){ $('#scrim').hidden = true; $('#drawer').hidden = true; }
 $('#drawerClose').onclick = closeDrawer;
@@ -853,7 +1380,7 @@ function renderConstraints(){
 }
 
 /* ============================================================ Routing & Boot */
-const ROUTES = {overview: renderOverview, content: renderContent, audience: renderAudience, constraints: renderConstraints};
+const ROUTES = {overview: renderOverview, content: renderContent, tags: renderStatsByTag, audience: renderAudience, constraints: renderConstraints};
 function go(t){
   activeTab = ROUTES[t] ? t : 'overview';
   localStorage.setItem('ig_v2_tab', activeTab);

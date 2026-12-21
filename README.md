@@ -18,7 +18,7 @@ flowchart LR
     TopicSelector -->|"Idea Scorecard & 1-Para Brief"| CreativeCopy["4. Creative-Design-Copywriter Agent\n(.agents/agents/creative-design-copywriter-agent.md)"]
     RAG -->|"Deep-Dive Facts, Specs & URLs"| CreativeCopy
     Analytics -->|"Post Style, Hooks & Retention\n(SIGNIFICANT only)"| CreativeCopy
-    CreativeCopy -->|"Publishes"| Deliverables["Ready-to-Publish Packs\n(content-marketing-workspace/*.md)"]
+    CreativeCopy -->|"Publishes"| Deliverables["Ready-to-Publish Packs\n(content-marketing-workspace/ig_post_scripts/*.md)"]
 ```
 
 ---
@@ -56,7 +56,8 @@ prompt-production/
 │   ├── Ace Taste.md                                    # Single source of truth for Ace's taste & 4-pillar rubric
 │   ├── research.db                                     # SQLite Knowledge Store (FTS5 indexed)
 │   ├── scraped-trends/                                 # Human-readable scrape archives
-│   └── *.md                                            # Generated production packs & campaign guides
+│   ├── ig_post_scripts/                                # Final / published IG scripts & production packs
+│   └── ig_post_script_options/                         # Candidate / unposted script options & production packs
 │
 ├── instagram_dashboard/                                # Instagram Insights & A/B Experimentation Dashboard
 │   ├── fetch_insights.py                               # Meta Graph API fetcher (--setup, --snapshot, --demo)

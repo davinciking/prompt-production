@@ -77,5 +77,6 @@ Write the complete production pack from scratch based on the Topic Selector's co
    * **Script Cross-References:** The `Used In Script At` column must map each product to the timestamp(s) in the video script where it appears, and note whether Ace is wearing it, holding it, or it's shown as a B-roll/cutaway.
 
 ## 5. Output
-Save the deliverable to `content-marketing-workspace/<topic-slug>-post.md`.
-Report back to the coordinator with a summary of the concept, hero hook, and file link.
+* Always save the final script / publishing pack to `content-marketing-workspace/ig_post_scripts/<topic-slug>-post.md`.
+* When drafting candidate or alternate scripts/production pack options that have not yet been selected for publishing, save them to `content-marketing-workspace/ig_post_script_options/<topic-slug>-post.md`.
+* Report back to the coordinator with a summary of the concept, hero hook, and file link.

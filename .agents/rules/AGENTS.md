@@ -38,7 +38,7 @@ flowchart LR
    - Queries the RAG Agent to conduct the deep-dive factual investigation (extracting exact quotes, dates, fabric weights, garment proportions, prices, reference images, exact products, and source URLs).
    - Queries the Analytics Agent (`--mode writer`) for statistically significant post-style/hook/CTA/length & style-experiment insights.
    - Writes 100% of the creative deliverable: 4-column video script table with `[Subject Anchor: Ace]` and Google Flow prompts, 8-slide carousel, Story funnel, Social SEO captions, clickable source links `[Title](source_url)`, and the Visual & Product Reference Appendix.
-   - Saves final deliverable to `content-marketing-workspace/`.
+   - Saves final scripts/publishing packs to `content-marketing-workspace/ig_post_scripts/` (and places candidate/alternate scripts in `content-marketing-workspace/ig_post_script_options/`).
 
 5. **Analytics Agent (`analytics-agent`)**:
    - **Role:** Sole manager & statistical analyst for `instagram_dashboard/` (`analytics_query.py`, `fetch_insights.py`, `data/`).
