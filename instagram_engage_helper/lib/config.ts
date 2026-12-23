@@ -19,7 +19,7 @@ export function loadConfig(): AppConfig {
     igApiVersion: (process.env.IG_API_VERSION ?? "v26.0").trim(),
     igApiHost: (process.env.IG_API_HOST ?? "https://graph.facebook.com").trim().replace(/\/+$/, ""),
     geminiApiKey: (process.env.GEMINI_API_KEY ?? "").trim(),
-    geminiModel: (process.env.GEMINI_MODEL ?? "gemini-2.5-flash").trim(),
+    geminiModel: (process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite").trim(),
     redisUrl: (process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL ?? "").trim(),
     redisToken: (process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN ?? "").trim(),
     adminApiKey: (process.env.ADMIN_API_KEY ?? "").trim(),
