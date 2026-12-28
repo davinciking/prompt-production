@@ -2,7 +2,7 @@
 """
 lock_ace_voice.py — One-command canonical voice lock for Ace (@doctoraceboogie).
 
-Takes one or more Google Flow raw video clips (.mp4) or a directory of clips,
+Takes one or more Google Flow (`Omni 1.2 Flash`) raw video clips (.mp4) or a directory of clips,
 extracts each clip's audio, converts the voice to Ace's canonical reference voice
 using local Seed-VC (44kHz F0-conditioned BigVGAN model, preserving exact lip-sync
 timing 1:1), normalizes loudness, and remuxes into `*_ace_locked.mp4` (or an
@@ -79,7 +79,7 @@ def lock_single_video(
         vc_out_dir.mkdir(parents=True, exist_ok=True)
         norm_wav = tmp_dir / f"{input_mp4.stem}_ace_norm.wav"
 
-        # 1. Extract 44.1kHz mono WAV from the raw Google Flow clip
+        # 1. Extract 44.1kHz mono WAV from the raw Google Flow (Omni 1.2 Flash) clip
         run_cmd([
             "ffmpeg", "-y", "-i", str(input_mp4),
             "-vn", "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le",
@@ -169,7 +169,7 @@ def default_output_path(input_mp4: Path) -> Path:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Lock Ace's canonical voice onto Google Flow video clips via Seed-VC.")
+    parser = argparse.ArgumentParser(description="Lock Ace's canonical voice onto Google Flow (Omni 1.2 Flash) video clips via Seed-VC.")
     parser.add_argument("inputs", nargs="+", help="One or more .mp4 files or a render directory.")
     parser.add_argument("--ref", type=Path, default=DEFAULT_VOICE_REF, help="Canonical Ace voice WAV/MP3 reference.")
     parser.add_argument("--out", type=Path, default=None, help="Explicit output path (single-file mode only).")

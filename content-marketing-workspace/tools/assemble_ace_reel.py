@@ -181,8 +181,9 @@ def main():
 
         # 2. Mix boom-bap instrumental bed at -20 dB underneath Ace's locked voice -> CLEAN MASTER
         # Normalize music bed to -14 LUFS first, then attenuate by music_db (-20 dB => -34 LUFS bed under -14 LUFS voice)
+        total_dur = sum(float(s.get("duration_sec", 8.0)) for s in shots) + 0.5
         audio_filter = (
-            f"[1:a]aloop=loop=-1:size=2e9,atrim=0:48.5,loudnorm=I=-14:TP=-1.5:LRA=9,"
+            f"[1:a]aloop=loop=-1:size=2e9,atrim=0:{total_dur:.2f},loudnorm=I=-14:TP=-1.5:LRA=9,"
             f"volume={args.music_db}dB[bgm];"
             f"[0:a][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
             f"alimiter=limit=0.95[aout]"

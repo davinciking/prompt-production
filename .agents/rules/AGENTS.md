@@ -33,11 +33,11 @@ flowchart LR
 
 4. **Creative-Design-Copywriter Agent (`creative-design-copywriter`)**:
    - **Role:** Visual Direction, Copywriting & Investigative Production.
-   - **Mandatory Persona Imports:** Loads `content-marketing-workspace/Ace Character Bible v2.0.md` and `content-marketing-workspace/Ace Taste.md` at startup for voice, Google Flow Base Character Anchor, and styling/proportion standards.
+   - **Mandatory Persona Imports:** Loads `content-marketing-workspace/Ace Character Bible v2.0.md` and `content-marketing-workspace/Ace Taste.md` at startup for voice, Google Flow (`Omni 1.2 Flash`) Base Character Anchor, and styling/proportion standards.
    - Takes the 1-paragraph approved concept from the Topic Selector Agent.
    - Queries the RAG Agent to conduct the deep-dive factual investigation (extracting exact quotes, dates, fabric weights, garment proportions, prices, reference images, exact products, and source URLs).
    - Queries the Analytics Agent (`--mode writer`) for statistically significant post-style/hook/CTA/length & style-experiment insights.
-   - Writes 100% of the creative deliverable: `6 × 8s` (`48s`) Google Flow `Frames to Video` 4-column shot sheet locked to Official Stylized 3D CGI Ace (`content-marketing-workspace/assets/ace-references/`) + Seed-VC voice-lock pipeline (`content-marketing-workspace/tools/lock_ace_voice.py` + `assets/ace-voice/ace-canonical-voice-ref.wav`), 8-slide carousel, Story funnel, Social SEO captions, clickable source links `[Title](source_url)`, and the Visual & Product Reference Appendix.
+   - Writes 100% of the creative deliverable: `6 × 8s` (`48s`) **Google Flow `Frames to Video` (`Omni 1.2 Flash` · `9:16` · `1080p`)** 4-column shot sheet locked to Official Stylized 3D CGI Ace (`content-marketing-workspace/assets/ace-references/`) + Seed-VC voice-lock pipeline (`content-marketing-workspace/tools/lock_ace_voice.py` + `assets/ace-voice/ace-canonical-voice-ref.wav`), 8-slide carousel, Story funnel, Social SEO captions, clickable source links `[Title](source_url)`, and the Visual & Product Reference Appendix.
    - Saves final scripts/publishing packs to `content-marketing-workspace/ig_post_scripts/` (and places candidate/alternate scripts in `content-marketing-workspace/ig_post_script_options/`).
 
 5. **Analytics Agent (`analytics-agent`)**:
