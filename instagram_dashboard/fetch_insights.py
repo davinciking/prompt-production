@@ -32,6 +32,7 @@ import json
 import os
 import random
 import re
+import ssl
 import sys
 import time
 import urllib.error
@@ -140,6 +141,39 @@ def save_env_value(key, value):
 
 # ---------------------------------------------------------------- API helpers
 
+def _ca_bundle_candidates():
+    candidates = []
+    try:
+        import certifi  # optional; script stays stdlib-only
+        candidates.append(certifi.where())
+    except Exception:
+        pass
+    candidates.extend([
+        "/etc/ssl/cert.pem",
+        "/private/etc/ssl/cert.pem",
+        "/opt/homebrew/etc/openssl@3/cert.pem",
+        "/opt/homebrew/etc/ca-certificates/cert.pem",
+        "/usr/local/etc/openssl@3/cert.pem",
+        "/usr/local/etc/ca-certificates/cert.pem",
+    ])
+    return candidates
+
+
+def build_ssl_context():
+    """Return a verified SSLContext, loading macOS/Homebrew/certifi root CAs if Python's store is empty."""
+    ctx = ssl.create_default_context()
+    if ctx.cert_store_stats().get("x509_ca", 0) == 0:
+        for candidate in _ca_bundle_candidates():
+            if candidate and os.path.isfile(candidate):
+                try:
+                    ctx.load_verify_locations(cafile=candidate)
+                    if ctx.cert_store_stats().get("x509_ca", 0) > 0:
+                        break
+                except OSError:
+                    continue
+    return ctx
+
+
 class ApiError(Exception):
     pass
 
@@ -151,6 +185,7 @@ class Api:
         self.host = host
         self.login_kind = None   # "instagram", "facebook" or "unified"
         self.calls = 0
+        self.ssl_context = build_ssl_context()
 
     @property
     def is_facebook(self):
@@ -166,7 +201,7 @@ class Api:
         for attempt in range(retries):
             self.calls += 1
             try:
-                with urllib.request.urlopen(url, timeout=30) as r:
+                with urllib.request.urlopen(url, timeout=30, context=self.ssl_context) as r:
                     return json.loads(r.read().decode())
             except urllib.error.HTTPError as e:
                 body = e.read().decode(errors="replace")

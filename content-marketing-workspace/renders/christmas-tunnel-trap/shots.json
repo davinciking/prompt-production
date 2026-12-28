@@ -1,0 +1,83 @@
+{
+  "slug": "christmas-tunnel-trap",
+  "title": "The $24,000 Tunnel Trap: Why Quiet Architecture Won Christmas Day",
+  "source_pack": "content-marketing-workspace/ig_post_scripts/2026-12-27-christmas-tunnel-trap-quiet-architecture-post.md",
+  "aspect_ratio": "9:16",
+  "resolution": [1080, 1920],
+  "character_version": "ace-official-3d-cgi-episode-adaptive-frames-to-video",
+  "shots": [
+    {
+      "id": 1,
+      "raw_clip_file": "clip_01_raw.mp4",
+      "locked_clip_file": "clip_01_ace_locked.mp4",
+      "duration_sec": 8,
+      "caption_y": 1340,
+      "sub_badge": "01 // CHRISTMAS AUDIT",
+      "headline_lines": [
+        "$24,050 LOST TO A",
+        "PAPERBACK & A SHELL"
+      ],
+      "spoken_script": "Twenty-four thousand on a Christmas fit—and LeBron still got outdressed by a hooper holding a paperback."
+    },
+    {
+      "id": 2,
+      "raw_clip_file": "clip_02_raw.mp4",
+      "locked_clip_file": "clip_02_ace_locked.mp4",
+      "duration_sec": 8,
+      "sub_badge": "02 // THE TUNNEL TRAP",
+      "headline_lines": [
+        "THE $24,050 TUNNEL TRAP",
+        "LV • PUFFERS • CHROME HEARTS"
+      ],
+      "spoken_script": "Philly blue Bron stacked Louis Vuitton. At MSG, guys wore glossy puffers, Chrome Hearts, and fur."
+    },
+    {
+      "id": 3,
+      "raw_clip_file": "clip_03_raw.mp4",
+      "locked_clip_file": "clip_03_ace_locked.mp4",
+      "duration_sec": 8,
+      "sub_badge": "03 // FORMULA 01: GORP-TAILORING",
+      "headline_lines": [
+        "WEMBY: GORP-TAILORING",
+        "1/3 SHELL • 2/3 WIDE PLEATS"
+      ],
+      "spoken_script": "Then Wemby pulled up quiet: matte Nike ACG shell, wide trousers, loafers, Witcher novel—dropped forty-one."
+    },
+    {
+      "id": 4,
+      "raw_clip_file": "clip_04_raw.mp4",
+      "locked_clip_file": "clip_04_ace_locked.mp4",
+      "duration_sec": 8,
+      "sub_badge": "04 // FORMULA 02: NOIR TAILORING",
+      "headline_lines": [
+        "CALEB: NOIR TAILORING",
+        "ACT 1 WOOL > ACT 2 SANTA COAT"
+      ],
+      "spoken_script": "Same at Soldier Field. Before the Santa coat, Caleb arrived in black wool, headphones, and matcha."
+    },
+    {
+      "id": 5,
+      "raw_clip_file": "clip_05_raw.mp4",
+      "locked_clip_file": "clip_05_ace_locked.mp4",
+      "duration_sec": 8,
+      "sub_badge": "05 // PROPORTION > PRICE TAG",
+      "headline_lines": [
+        "CLOUT IS RENTED.",
+        "QUALITY IS OWNED (<$200)"
+      ],
+      "spoken_script": "Clout is rented; quality is owned. Both winter core builds sit under two hundred this week."
+    },
+    {
+      "id": 6,
+      "raw_clip_file": "clip_06_raw.mp4",
+      "locked_clip_file": "clip_06_ace_locked.mp4",
+      "duration_sec": 8,
+      "sub_badge": "@DOCTORACEBOOGIE // SAVE",
+      "headline_lines": [
+        "SAVE THE CAROUSEL SPEC SHEET",
+        "COMMENT: WEMBY OR CALEB"
+      ],
+      "spoken_script": "Holders, save the carousel for exact Boxing Day specs. Comment WEMBY or CALEB—who won Christmas?"
+    }
+  ]
+}

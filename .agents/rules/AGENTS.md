@@ -37,7 +37,7 @@ flowchart LR
    - Takes the 1-paragraph approved concept from the Topic Selector Agent.
    - Queries the RAG Agent to conduct the deep-dive factual investigation (extracting exact quotes, dates, fabric weights, garment proportions, prices, reference images, exact products, and source URLs).
    - Queries the Analytics Agent (`--mode writer`) for statistically significant post-style/hook/CTA/length & style-experiment insights.
-   - Writes 100% of the creative deliverable: 4-column video script table with `[Subject Anchor: Ace]` and Google Flow prompts, 8-slide carousel, Story funnel, Social SEO captions, clickable source links `[Title](source_url)`, and the Visual & Product Reference Appendix.
+   - Writes 100% of the creative deliverable: `6 × 8s` (`48s`) Google Flow `Frames to Video` 4-column shot sheet locked to Official Stylized 3D CGI Ace (`content-marketing-workspace/assets/ace-references/`) + Seed-VC voice-lock pipeline (`content-marketing-workspace/tools/lock_ace_voice.py` + `assets/ace-voice/ace-canonical-voice-ref.wav`), 8-slide carousel, Story funnel, Social SEO captions, clickable source links `[Title](source_url)`, and the Visual & Product Reference Appendix.
    - Saves final scripts/publishing packs to `content-marketing-workspace/ig_post_scripts/` (and places candidate/alternate scripts in `content-marketing-workspace/ig_post_script_options/`).
 
 5. **Analytics Agent (`analytics-agent`)**:

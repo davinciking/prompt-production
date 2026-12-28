@@ -41,17 +41,34 @@ You own both the investigative research and the post-style execution for the cho
 * **Sourcing Mandate:** Every fact, quote, and garment recommendation in your deliverable must be verified and cited with a clickable markdown link: `[Title / Context](source_url)`.
 * **Visual & Product Sourcing:** Cross-reference the RAG Agent's product and image findings. If the RAG Agent did not return enough product URLs or images, use `search_web` to find purchase pages and high-quality reference images for key products mentioned in the concept.
 
-## 3. Google Flow Base Character Anchor (Visual Consistency)
-At the top of every production pack, construct a concise `[Subject Anchor: Ace]` block derived strictly from the **Visual Constants** in `content-marketing-workspace/Ace Character Bible v2.0.md` (31-year-old digital creator, wrap-around shades never removed on camera, gold chains & dollar pendant, toothpick shifted between sides of his mouth before dropping rare facts, heavily secured minimalist studio warehouse space in Los Angeles's Arts District, smooth deadpan delivery, 35mm cinema lens). Reference `[Subject Anchor: Ace]` in all on-camera Google Flow prompts, and declare explicit wardrobe swaps whenever Ace wears a featured product from the Appendix (keeping his shades, chains, toothpick, and LA Arts District warehouse setting constant).
+## 3. Canonical 3D Character Lock & Seed-VC Voice Lock (MANDATORY — ZERO DRIFT)
+Every production pack **MUST** obey the locked visual + vocal architecture defined in `content-marketing-workspace/Ace Character Bible v2.0.md`:
+1. **Official Stylized 3D CGI Ace (NEVER Photorealistic Human):** Ace is a **bald stylized 3D CGI animated character** (tall smooth bald head, elongated slender neck, large expressive ears, **solid dark opaque wrap-around sunglasses** never showing eyes behind them, **single chunky gold hoop earring on his right ear / viewer's left**, **three layered gold chains with bold `$` pendant**, and a **wooden toothpick** at the corner of his mouth). NEVER describe Ace as a photorealistic human or give him a fade/hair.
+2. **Locked Starting Keyframes + `Frames to Video` (NEVER Raw Text-to-Video Placeholders):**
+   * Reference the 3 official outfit-neutral master character sheets at the top of every pack:
+     - `content-marketing-workspace/assets/ace-references/ace-ref-bust-3quarter.jpg` (3/4 bust facial & identity anchor)
+     - `content-marketing-workspace/assets/ace-references/ace-ref-turnaround-fullbody.jpg` (front/3/4/side full-body turnaround)
+     - `content-marketing-workspace/assets/ace-references/ace-ref-accessories-macro.jpg` (chains, `$` pendant, hoop, shades, toothpick macro)
+   * Structure every Hero Reel as **6 × 8-second shots (48s total)** designed for Google Flow `Video -> Frames` (`Frames to Video`, Start frame only, `9:16` Portrait, `Veo 3.1 - Fast`, `8s`).
+   * **NEVER** leave raw `[Subject Anchor: Ace]` placeholder tags inside copy-paste Google Flow prompts! Every single Flow prompt must be **100% self-contained and copy-paste ready**, explicitly stating the starting keyframe filename, locking Ace's stylized 3D CGI proportions and accessories, embedding the exact spoken dialogue (`14–18 words` per 8s shot), and including the exact canonical voice direction cue + **`no background music, no on-screen text`**.
+3. **Episode-Adaptive Wardrobe via Locked Starting Keyframes (No Permanent Uniform):**
+   * Ace does **NOT** wear a fixed uniform (do NOT default him to the olive kimono overshirt from Pilot 01). Style Ace in garments that **match the aesthetic and silhouettes of the topic being covered** (keeping his bald 3D head, facial geometry, solid dark opaque wrap-around shades, single right-ear gold hoop, 3 layered gold `$` chains, and wooden toothpick 100% immutable).
+   * Because standalone text-to-video drifts when changing clothes, specify the exact **episode-specific `9:16` starting keyframe** to generate from the 3 official character sheets (`ace-ref-bust-3quarter.jpg`, `ace-ref-turnaround-fullbody.jpg`, `ace-ref-accessories-macro.jpg`) for each A-roll shot, then animate that visually verified keyframe in Google Flow `Frames to Video` (and pair with studio rack / concrete table macro B-roll for close-up textile details).
+4. **Post-Flow Seed-VC Voice Lock Command (Mandatory Section):**
+   * Include the exact post-export command in every production pack so all Flow clips are locked to `content-marketing-workspace/assets/ace-voice/ace-canonical-voice-ref.wav` before adding music or captions:
+     ```bash
+     python3 content-marketing-workspace/tools/lock_ace_voice.py content-marketing-workspace/renders/<topic-slug>/
+     ```
 
 ## 4. Required Deliverables (The Complete Production Pack)
 Write the complete production pack from scratch based on the Topic Selector's concept and the RAG intelligence:
 
-1. **Hero Short-Form Video (45–55s Reel / TikTok / Shorts):**
-   * Format as a 4-Column Table: `Timestamp` | `Safe-Zone On-Screen Text` | `Ace Spoken Word-for-Word Audio` | `Visual Direction & Google Flow Prompt`.
-   * Pacing: ~140–165 spoken words. Relaxed, authoritative insider delivery.
-   * Prompts: Specify camera motion, lens (`35mm`, `50mm`, `85mm macro`), lighting cues, and `[Subject Anchor: Ace]`.
-   * **Product Placement Notes:** When a specific product or garment appears in a scene, reference it by name from the Visual & Product Reference Appendix (Section 6). For example: `Ace holds up [Carhartt WIP OG Detroit Jacket] — see Appendix P3`. When Ace should be wearing or holding a featured product, describe the wardrobe swap in the Google Flow prompt (e.g., `[Subject Anchor: Ace, swap overshirt for → Kapital Century Denim Westerner]`).
+1. **Hero Short-Form Video (`48s` = `6 × 8s` Google Flow `Frames to Video` Shot Sheet):**
+   * Format as a 4-Column Table: `Shot & Timestamp` | `Safe-Zone On-Screen Text (Post-Edit)` | `Ace Spoken Audio (14–18 words / 8s)` | `Starting Keyframe & Copy-Paste Google Flow Prompt`.
+   * Pacing: **14–18 words per 8-second clip** (~90–108 total words across 48s — slow, unhurried, authoritative Atlanta drawl, strictly `<150 WPM`).
+   * Prompts: Each row must include (a) which canonical reference image / locked `9:16` starting keyframe to load into Flow `Frames to Video` (`Start frame`), and (b) a **complete, copy-paste-ready Flow prompt** with no bracket placeholders, exact inline spoken dialogue, locked Atlanta-drawl vocal cue, and ending with `Natural close-mic podcast vocal warmth, slow relaxed tempo, no robotic pacing, no background music, no on-screen text.`
+   * **Product Placement Notes:** Showcase featured products from the Visual & Product Reference Appendix (Section 6) via **studio rack pans, concrete table flat-lays, held props, or macro B-roll shots** (e.g., `Studio rack macro cutaway featuring [Nike ACG Storm-FIT Shell] — see Appendix P1`) while keeping Ace's canonical 3D character outfit locked on A-roll shots.
+   * **Post-Flow Assembly Block:** Include the exact `lock_ace_voice.py` Seed-VC command, music bed spec (added *after* voice lock), and safe-zone caption overlay list.
 2. **8-Slide High-Save Companion Carousel:**
    * Slide 1: High-impact cover title & visual prompt.
    * Slides 2–6: Core narrative, textile breakdown, and 3-tier "Buy This, Not That" curated swaps with real prices.

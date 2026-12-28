@@ -1,0 +1,70 @@
+{
+  "slug": "ryoko-rain-indie-coup",
+  "title": "The Indie Streetwear Coup: Why LeBron & Tatum Dumped Luxury Logos for Ryoko Rain",
+  "source_pack": "content-marketing-workspace/athlete-indie-labels-ryoko-rain-post.md",
+  "aspect_ratio": "9:16",
+  "resolution": [1080, 1920],
+  "character_version": "ace-official-3d-cgi-frames-to-video",
+  "shots": [
+    {
+      "id": 1,
+      "clip_file": "clip_01.mp4",
+      "duration_sec": 8,
+      "flow_mode": "Frames to Video",
+      "start_frame": "content-marketing-workspace/assets/ace-references/ace-ryoko-shot1-keyframe.jpg",
+      "on_screen_text": "LEBRON & TATUM DITCHED LUXURY LOGOS",
+      "sub_badge": "01 // THE INDIE COUP",
+      "spoken_script": "Pro basketball superstars just benched luxury logos—and fashion houses missed it. All-Stars are ditching five-figure designer fits for an OC garage brand."
+    },
+    {
+      "id": 2,
+      "clip_file": "clip_02.mp4",
+      "duration_sec": 8,
+      "flow_mode": "Frames to Video",
+      "start_frame": "content-marketing-workspace/assets/ace-references/ace-ryoko-shot2-keyframe.jpg",
+      "on_screen_text": "FROM WALKING BILLBOARDS TO TEXTILE CRAFT",
+      "sub_badge": "02 // TUNNEL BURNOUT",
+      "spoken_script": "For years, tunnel walks turned hoopers into walking billboards. Players got tired of wearing press releases."
+    },
+    {
+      "id": 3,
+      "clip_file": "clip_03.mp4",
+      "duration_sec": 8,
+      "flow_mode": "Frames to Video",
+      "start_frame": "content-marketing-workspace/assets/ace-references/ace-ryoko-shot3-keyframe.jpg",
+      "on_screen_text": "MEET RYOKO RAIN: GARRETT JAMES (2021)",
+      "sub_badge": "03 // HOOPER-FOUNDED",
+      "spoken_script": "Enter Ryoko Rain. Started by a former college hooper—named after his daughters. Zero PR firms."
+    },
+    {
+      "id": 4,
+      "clip_file": "clip_04.mp4",
+      "duration_sec": 8,
+      "flow_mode": "Frames to Video",
+      "start_frame": "content-marketing-workspace/assets/ace-references/ryoko-rain-kimono-macro.jpg",
+      "on_screen_text": "320GSM COTTON-LINED MESH & KIMONO CUT",
+      "sub_badge": "04 // HEAVYWEIGHT SPEC",
+      "spoken_script": "Just cold DMs, Japanese kimono cuts, and heavyweight cotton-lined mesh built for real drape."
+    },
+    {
+      "id": 5,
+      "clip_file": "clip_05.mp4",
+      "duration_sec": 8,
+      "flow_mode": "Frames to Video",
+      "start_frame": "content-marketing-workspace/assets/ace-references/ace-ryoko-shot5-keyframe.jpg",
+      "on_screen_text": "PROPORTION > PRICE TAG (25\" CROP / 9.5\" HEM)",
+      "sub_badge": "05 // THE TUNNEL RULE",
+      "spoken_script": "Now All-Stars rock it pre-game. The real flex isn't a logo—it's small-batch craft and clean proportions."
+    },
+    {
+      "id": 6,
+      "clip_file": "clip_06.mp4",
+      "duration_sec": 8,
+      "flow_mode": "Frames to Video",
+      "start_frame": "content-marketing-workspace/assets/ace-references/ace-ryoko-shot6-keyframe.jpg",
+      "on_screen_text": "DROP \"INDIE\" OR SAVE THE 5-BRAND DIRECTORY",
+      "sub_badge": "@DOCTORACEBOOGIE // SAVE",
+      "spoken_script": "I broke down five indie labels taking over the tunnel. Drop INDIE below, or save the carousel."
+    }
+  ]
+}
