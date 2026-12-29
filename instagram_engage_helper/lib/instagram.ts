@@ -177,6 +177,19 @@ export async function autoseed(store: EngageStore, config: AppConfig) {
   return { addedAccounts, addedHashtags, errors };
 }
 
+function extractPreviewUrls(m: Record<string, any>): { mediaUrl: string; thumbnailUrl: string } {
+  let mediaUrl = String(m.media_url ?? "");
+  let thumbnailUrl = String(m.thumbnail_url ?? "");
+  // For CAROUSEL_ALBUM, fall back to the first child image if parent media_url is absent
+  const children: any[] = m?.children?.data ?? [];
+  if (!mediaUrl && children.length > 0) {
+    const firstImg = children.find((c) => c?.media_type === "IMAGE" && c?.media_url) ?? children[0];
+    if (firstImg?.media_url) mediaUrl = String(firstImg.media_url);
+    if (!thumbnailUrl && firstImg?.thumbnail_url) thumbnailUrl = String(firstImg.thumbnail_url);
+  }
+  return { mediaUrl, thumbnailUrl };
+}
+
 export async function fetchAccountPosts(
   store: EngageStore,
   config: AppConfig,
@@ -185,7 +198,7 @@ export async function fetchAccountPosts(
   limit = 5
 ) {
   const u = cleanUsername(username);
-  const fields = `business_discovery.username(${u}){username,followers_count,media.limit(${limit}){id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count}}`;
+  const fields = `business_discovery.username(${u}){username,followers_count,media.limit(${limit}){id,caption,media_type,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url},permalink,timestamp,like_count,comments_count}}`;
   const res = await igGet(config, config.igUserId, { fields });
   const now = new Date().toISOString();
   const acc = (await store.getAccount(u)) ?? {
@@ -219,6 +232,7 @@ export async function fetchAccountPosts(
 
   for (const m of mediaList) {
     if (!m?.id || !m?.permalink) continue;
+    const { mediaUrl, thumbnailUrl } = extractPreviewUrls(m);
     const inserted = await upsertPost(store, {
       id: String(m.id),
       sourceType: relationship as PostSourceType,
@@ -227,8 +241,8 @@ export async function fetchAccountPosts(
       mediaType: String(m.media_type ?? "UNKNOWN"),
       caption: String(m.caption ?? ""),
       permalink: String(m.permalink),
-      mediaUrl: String(m.media_url ?? ""),
-      thumbnailUrl: String(m.thumbnail_url ?? ""),
+      mediaUrl,
+      thumbnailUrl,
       timestamp: String(m.timestamp ?? ""),
       likeCount: typeof m.like_count === "number" ? m.like_count : null,
       commentsCount: typeof m.comments_count === "number" ? m.comments_count : null,
@@ -282,7 +296,7 @@ export async function fetchHashtagPosts(
   for (const edge of ["top_media", "recent_media"] as const) {
     const edgeRes = await igGet(config, `${hashtagId}/${edge}`, {
       user_id: config.igUserId,
-      fields: "id,caption,media_type,media_url,permalink,timestamp,like_count,comments_count",
+      fields: "id,caption,media_type,media_url,children{media_type,media_url},permalink,timestamp,like_count,comments_count",
       limit: limitPerEdge,
     });
     if (edgeRes.status !== 200) {
@@ -291,6 +305,7 @@ export async function fetchHashtagPosts(
     }
     for (const m of edgeRes.data?.data ?? []) {
       if (!m?.id || !m?.permalink) continue;
+      const { mediaUrl, thumbnailUrl } = extractPreviewUrls(m);
       const inserted = await upsertPost(store, {
         id: String(m.id),
         sourceType: "hashtag",
@@ -299,8 +314,8 @@ export async function fetchHashtagPosts(
         mediaType: String(m.media_type ?? "UNKNOWN"),
         caption: String(m.caption ?? "").trim(),
         permalink: String(m.permalink),
-        mediaUrl: String(m.media_url ?? ""),
-        thumbnailUrl: "",
+        mediaUrl,
+        thumbnailUrl,
         timestamp: String(m.timestamp ?? ""),
         likeCount: typeof m.like_count === "number" ? m.like_count : null,
         commentsCount: typeof m.comments_count === "number" ? m.comments_count : null,
