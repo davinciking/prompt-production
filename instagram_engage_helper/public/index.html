@@ -186,7 +186,7 @@
       flex-direction: column;
     }
     .card-media {
-      height: 180px;
+      height: 220px;
       background: #090a0d;
       display: flex;
       align-items: center;
@@ -195,6 +195,31 @@
       overflow: hidden;
       border-bottom: 1px solid var(--border);
     }
+    .card-media.is-embed {
+      height: 410px;
+      background: #fff;
+    }
+    .card-media iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+    .embed-toggle {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(12, 13, 16, 0.88);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      z-index: 3;
+    }
+    .embed-toggle:hover { border-color: var(--gold); color: var(--gold); }
     .card-media img { width: 100%; height: 100%; object-fit: cover; }
     .card-media .placeholder { color: var(--muted); font-size: 12px; text-align: center; padding: 12px; }
     .badge-row {
@@ -424,7 +449,29 @@
       return res.json();
     }
 
-    function onImgError(imgEl) {
+    function igEmbedUrl(permalink) {
+      if (!permalink) return '';
+      const m = String(permalink).match(/instagram\.com\/(p|reel|tv)\/([^/?#]+)/i);
+      if (!m) return '';
+      return `https://www.instagram.com/${m[1].toLowerCase()}/${m[2]}/embed/`;
+    }
+
+    function mountEmbed(container, permalink) {
+      const embed = igEmbedUrl(permalink);
+      if (!embed) return false;
+      container.classList.add('is-embed');
+      container.innerHTML = `<iframe src="${escapeHtml(embed)}" loading="lazy" allowtransparency="true" allowfullscreen="true" scrolling="no" title="Instagram post embed"></iframe>`;
+      return true;
+    }
+
+    function switchToEmbed(btn, permalink) {
+      const mediaBox = btn.closest('.card-media');
+      if (mediaBox) mountEmbed(mediaBox, permalink);
+    }
+
+    function onImgError(imgEl, permalink) {
+      const mediaBox = imgEl.closest('.card-media');
+      if (mediaBox && mountEmbed(mediaBox, permalink)) return;
       imgEl.style.display = 'none';
       const fallback = imgEl.nextElementSibling;
       if (fallback && fallback.classList.contains('placeholder')) {
@@ -806,6 +853,8 @@
       grid.innerHTML = list.map(p => {
         const rawImg = p.thumbnailUrl || (p.mediaType !== 'VIDEO' ? p.mediaUrl : '');
         const imgSrc = proxyImgUrl(rawImg);
+        const embedSrc = igEmbedUrl(p.permalink);
+        const useEmbedByDefault = !imgSrc && Boolean(embedSrc);
         const drafts = p.drafts || [];
         const initialText = p.postedComment || (drafts[0] ? drafts[0].text : '');
         const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
@@ -816,11 +865,14 @@
 
         return `
           <div class="card">
-            <div class="card-media">
+            <div class="card-media ${useEmbedByDefault ? 'is-embed' : ''}">
               ${imgSrc
-                ? `<img src="${escapeHtml(imgSrc)}" alt="Post preview" loading="lazy" onerror="onImgError(this)" />
-                   <div class="placeholder" style="display:none;">${escapeHtml(p.mediaType)} preview expired or unavailable<br/><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open Post on Instagram ↗</a></div>`
-                : `<div class="placeholder">${escapeHtml(p.mediaType)}<br/><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Preview on Instagram ↗</a></div>`
+                ? `<img src="${escapeHtml(imgSrc)}" alt="Post preview" loading="lazy" onerror='onImgError(this, ${JSON.stringify(p.permalink)})' />
+                   <div class="placeholder" style="display:none;">${escapeHtml(p.mediaType)} preview unavailable<br/><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open Post on Instagram ↗</a></div>
+                   ${embedSrc ? `<button class="embed-toggle" onclick='switchToEmbed(this, ${JSON.stringify(p.permalink)})'>${p.mediaType === 'CAROUSEL_ALBUM' ? '⇆ Swipe Carousel' : '▶ Interactive Embed'}</button>` : ''}`
+                : (embedSrc
+                    ? `<iframe src="${escapeHtml(embedSrc)}" loading="lazy" allowtransparency="true" allowfullscreen="true" scrolling="no" title="Instagram post embed"></iframe>`
+                    : `<div class="placeholder">${escapeHtml(p.mediaType)}<br/><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Preview on Instagram ↗</a></div>`)
               }
               <div class="badge-row">
                 <span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(badgeLabel)}</span>
