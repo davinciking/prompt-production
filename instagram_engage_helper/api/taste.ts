@@ -1,5 +1,10 @@
 import { loadConfig } from "../lib/config.js";
-import { scorePostsRelevance, synthesizeTasteFromPicks } from "../lib/gemini.js";
+import {
+  advanceTasteInterview,
+  scorePostsRelevance,
+  startTasteInterview,
+  synthesizeTasteFromPicks,
+} from "../lib/gemini.js";
 import { fetchAccountsBatch } from "../lib/instagram.js";
 import { isAuthorized, unauthorizedResponse } from "../lib/security.js";
 import { buildDashboardState, createStore } from "../lib/store.js";
@@ -11,14 +16,117 @@ export async function POST(request: Request): Promise<Response> {
   }
   try {
     const body = (await request.json().catch(() => ({}))) as {
-      action?: "save_picks" | "synthesize" | "fetch_more_following" | "score";
+      action?:
+        | "save_picks"
+        | "synthesize"
+        | "fetch_more_following"
+        | "score"
+        | "interview_start"
+        | "interview_answer"
+        | "interview_apply"
+        | "interview_reset";
       postIds?: string[];
       regrade?: boolean;
       force?: boolean;
       limit?: number;
+      answerText?: string;
+      selectedChoice?: "A" | "B" | "BOTH" | "NEITHER" | "";
+      selectedPostIds?: string[];
     };
     const store = createStore(config);
     const action = body.action ?? "synthesize";
+
+    if (action === "interview_start") {
+      const result = await startTasteInterview(store, config);
+      const state = await buildDashboardState(store, config);
+      return Response.json(
+        {
+          ok: result.ok,
+          interview: result.interview,
+          usedBackup: result.usedBackup,
+          backupNotice: result.backupNotice,
+          error: result.error,
+          state,
+        },
+        { status: result.ok ? 200 : 400 }
+      );
+    }
+
+    if (action === "interview_answer") {
+      const result = await advanceTasteInterview(store, config, {
+        answerText: body.answerText,
+        selectedChoice: body.selectedChoice,
+        selectedPostIds: body.selectedPostIds,
+      });
+      const state = await buildDashboardState(store, config);
+      return Response.json(
+        {
+          ok: result.ok,
+          interview: result.interview,
+          imagesAnalyzed: result.imagesAnalyzed,
+          usedBackup: result.usedBackup,
+          backupNotice: result.backupNotice,
+          error: result.error,
+          state,
+        },
+        { status: result.ok ? 200 : 400 }
+      );
+    }
+
+    if (action === "interview_apply") {
+      const settings = await store.getSettings();
+      const iv = settings.tasteInterview;
+      if (!iv || !iv.draftRubric) {
+        return Response.json({ ok: false, error: "No draft rubric from interview to apply." }, { status: 400 });
+      }
+      const positivePicks = [
+        ...new Set(
+          iv.turns
+            .filter((t) => t.question.pickIntent !== "negative")
+            .flatMap((t) => t.selectedPostIds)
+        ),
+      ].slice(0, 12);
+
+      const now = new Date().toISOString();
+      await store.saveSettings({
+        ...settings,
+        relevanceCriteria: iv.draftRubric.slice(0, 1500),
+        tasteSummary: iv.draftSummary || settings.tasteSummary || "",
+        tastePickIds: positivePicks.length > 0 ? positivePicks : settings.tastePickIds,
+        tasteUpdatedAt: now,
+        updatedAt: now,
+        tasteInterview: {
+          ...iv,
+          status: "complete",
+          currentQuestion: null,
+          updatedAt: now,
+          completionMessage:
+            iv.completionMessage ||
+            "Applied your custom Relevance Grading Rubric and re-graded the queue!",
+        },
+      });
+
+      const scoreResult =
+        body.regrade !== false && config.geminiApiKey
+          ? await scorePostsRelevance(store, config, { force: true, limit: 120 })
+          : { ok: true, scored: 0, criteria: iv.draftRubric };
+
+      const state = await buildDashboardState(store, config);
+      return Response.json({
+        ok: true,
+        scoreResult,
+        usedBackup: scoreResult.usedBackup,
+        backupNotice: scoreResult.backupNotice,
+        state,
+      });
+    }
+
+    if (action === "interview_reset") {
+      const settings = await store.getSettings();
+      await store.saveSettings({ ...settings, tasteInterview: null });
+      const state = await buildDashboardState(store, config);
+      return Response.json({ ok: true, state });
+    }
 
     if (action === "score") {
       const result = await scorePostsRelevance(store, config, {

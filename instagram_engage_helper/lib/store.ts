@@ -151,12 +151,49 @@ export interface QueuedPost {
   totalScore?: number | null;
 }
 
+export type TasteQuestionType = "select_posts" | "ab_choice" | "open";
+
+export interface TasteInterviewQuestion {
+  id: string;
+  stepNumber: number;
+  type: TasteQuestionType;
+  prompt: string;
+  helperText: string;
+  optionA?: string;
+  optionB?: string;
+  minPicks?: number;
+  maxPicks?: number;
+  pickIntent?: "positive" | "negative";
+}
+
+export interface TasteInterviewTurn {
+  question: TasteInterviewQuestion;
+  answerText: string;
+  selectedChoice?: "A" | "B" | "BOTH" | "NEITHER" | "";
+  selectedPostIds: string[];
+  imagesAnalyzed: number;
+  answeredAt: string;
+}
+
+export interface TasteInterviewState {
+  status: "idle" | "in_progress" | "complete";
+  startedAt: string;
+  updatedAt: string;
+  turns: TasteInterviewTurn[];
+  currentQuestion: TasteInterviewQuestion | null;
+  draftRubric: string;
+  draftSummary: string;
+  lastLearnedNote: string;
+  completionMessage: string;
+}
+
 export interface EngageSettings {
   relevanceCriteria: string;
   updatedAt: string;
   tastePickIds?: string[];
   tasteSummary?: string;
   tasteUpdatedAt?: string;
+  tasteInterview?: TasteInterviewState | null;
 }
 
 export const DEFAULT_RELEVANCE_CRITERIA =
@@ -290,6 +327,7 @@ export class UpstashEngageStore implements EngageStore {
         tastePickIds: [],
         tasteSummary: "",
         tasteUpdatedAt: "",
+        tasteInterview: null,
         ...saved,
       };
     }
@@ -299,6 +337,7 @@ export class UpstashEngageStore implements EngageStore {
       tastePickIds: [],
       tasteSummary: "",
       tasteUpdatedAt: "",
+      tasteInterview: null,
     };
   }
 
@@ -317,6 +356,7 @@ export class MemoryEngageStore implements EngageStore {
     tastePickIds: [],
     tasteSummary: "",
     tasteUpdatedAt: "",
+    tasteInterview: null,
   };
 
   async getAccount(username: string): Promise<WatchedAccount | null> {

@@ -290,8 +290,78 @@
     .taste-filter-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
       margin-top: 12px;
+      align-items: center;
+    }
+    .interview-card {
+      background: #101218;
+      border: 1px solid rgba(234, 179, 8, 0.4);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .interview-card.complete {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: rgba(34, 197, 94, 0.06);
+    }
+    .interview-step {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+    .interview-prompt {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      line-height: 1.35;
+    }
+    .interview-helper {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .ab-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .ab-btn {
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .ab-btn:hover { border-color: var(--gold); }
+    .ab-btn.selected {
+      background: var(--gold-dim);
+      border-color: var(--gold);
+      color: #fef08a;
+    }
+    .learned-pill {
+      font-size: 12px;
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: 8px;
+      padding: 6px 10px;
+      margin-bottom: 12px;
+    }
+    .card.turn-picked {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px #38bdf8, 0 8px 24px rgba(56, 189, 248, 0.22);
     }
     .b-score-high { color: var(--green); border-color: rgba(34, 197, 94, 0.45); }
     .b-score-mid { color: var(--gold); border-color: rgba(234, 179, 8, 0.45); }
@@ -540,39 +610,40 @@
     <div id="tasteStudioPanel" class="taste-studio-panel">
       <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px; padding-bottom:14px; border-bottom:1px solid var(--border); margin-bottom:14px;">
         <div>
-          <div style="font-size:18px; font-weight:700;">🎨 Ace's Taste &amp; Grading Criteria</div>
+          <div style="font-size:18px; font-weight:700;">🎨 Ace's Taste — Relevance Rubric Studio</div>
           <div style="font-size:13px; color:var(--muted); margin-top:2px;">
-            Customize Ace's taste either by editing the written criteria below or by selecting reference posts from accounts Ace follows so Gemini extracts the visual DNA automatically.
+            Let the AI Taste Architect guide you one question at a time using posts from accounts Ace follows (for the <strong>Relevance</strong> component of the grade).
           </div>
         </div>
         <button onclick="toggleTasteMode(false)">← Back to Comment Queue</button>
       </div>
 
-      <div style="margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid var(--border);">
-        <div style="font-size:13px; font-weight:700; margin-bottom:6px;">1. Written Relevance Criteria (Editable)</div>
-        <div class="form-row">
-          <textarea id="relevanceCriteriaInput" rows="3" style="width:100%; resize:vertical;" placeholder="Describe what Ace cares about (e.g. sports tunnel fits, menswear, fit checks, sneakers)..."></textarea>
-        </div>
-        <div class="form-row" style="margin-bottom:0;">
-          <button id="btnSaveCriteria" class="btn-primary" onclick="saveRelevanceCriteria(false)">Save &amp; Re-Grade Queue</button>
-          <button onclick="saveRelevanceCriteria(true)">Reset to Default</button>
-        </div>
-      </div>
+      <div id="interviewContainer"></div>
 
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px;">
-        <div>
-          <div style="font-size:14px; font-weight:700;">2. Visual Taste Studio (Select up to 12 Reference Posts)</div>
-          <div style="font-size:12px; color:var(--muted); margin-top:2px;">
-            Gemini inspects the <strong>actual visuals + captions</strong> of your selected posts to generate a fresh rubric and re-grade every discovery channel.
+      <details style="margin-bottom:14px; background:#101217; border:1px solid var(--border); border-radius:10px; padding:10px 12px;">
+        <summary style="cursor:pointer; font-size:13px; font-weight:700; color:var(--muted);">✏️ Manual Relevance Rubric Editor (View / Direct Edit)</summary>
+        <div style="margin-top:10px;">
+          <div class="form-row">
+            <textarea id="relevanceCriteriaInput" rows="3" style="width:100%; resize:vertical;" placeholder="Describe what Ace cares about (e.g. sports tunnel fits, menswear, fit checks, sneakers)..."></textarea>
           </div>
+          <div class="form-row" style="margin-bottom:0;">
+            <button id="btnSaveCriteria" class="btn-primary" onclick="saveRelevanceCriteria(false)">Save &amp; Re-Grade Queue</button>
+            <button onclick="saveRelevanceCriteria(true)">Reset to Default</button>
+          </div>
+        </div>
+      </details>
+
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding-top:10px; border-top:1px solid var(--border);">
+        <div>
+          <div style="font-size:14px; font-weight:700;">Followed Accounts Post Explorer</div>
+          <div style="font-size:12px; color:var(--muted);">Filter posts by creator, date added, or type to pick visual examples for the AI.</div>
         </div>
         <div class="actions">
           <button onclick="document.getElementById('manageDrawer').classList.add('open'); document.getElementById('exportFileInput').focus();">📥 Import following.json</button>
           <button id="btnFetchMoreFollowing" onclick="fetchMoreFollowing()">↻ Fetch Next Following Batch</button>
-          <button id="btnSynthesizeTaste" class="btn-primary" onclick="synthesizeTasteAndRegrade()">✨ Build Taste &amp; Re-Grade (<span id="tastePickCount">0</span>)</button>
-          <button class="btn-skip" onclick="clearTastePicks()">Clear</button>
         </div>
       </div>
+
       <div id="tasteSummaryBox" class="taste-summary-box" style="display:none;"></div>
       <div id="tasteFilterRow" class="taste-filter-row"></div>
     </div>
@@ -602,8 +673,13 @@
     let ACTIVE_TAB = 'all';
     let TASTE_MODE = false;
     let SORT_BY = 'total'; // total | relevance | interaction
-    let TASTE_FILTER = 'following_followers';
+    let TASTE_FILTER = 'following'; // following | following_followers | follower | newly_fetched | all
+    let TASTE_CREATOR = 'all';
+    let TASTE_MEDIA = 'all'; // all | IMAGE | CAROUSEL_ALBUM | VIDEO
+    let TASTE_SORT = 'date_added'; // date_added | post_date | interactions
     let TASTE_PICKS = new Set();
+    let TURN_PICKS = new Set();
+    let TURN_CHOICE = '';
     let NEWLY_FETCHED_IDS = new Set();
 
     const LIKE_WEIGHT = 1;
@@ -777,6 +853,138 @@
 
     function clearNewlyFetchedHighlight() {
       NEWLY_FETCHED_IDS.clear();
+      render();
+    }
+
+    function toggleTurnPick(postId, maxPicks = 3) {
+      if (TURN_PICKS.has(postId)) {
+        TURN_PICKS.delete(postId);
+      } else {
+        if (TURN_PICKS.size >= maxPicks) {
+          showToast(`Select up to ${maxPicks} example posts for this question — deselect one first`);
+          return;
+        }
+        TURN_PICKS.add(postId);
+      }
+      render();
+    }
+
+    function selectTurnChoice(choice) {
+      TURN_CHOICE = TURN_CHOICE === choice ? '' : choice;
+      render();
+    }
+
+    async function startGuidedInterview() {
+      const btn = document.getElementById('btnStartInterview');
+      if (btn) { btn.disabled = true; btn.textContent = '✨ Starting AI Interview…'; }
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'interview_start' }),
+        });
+        if (data.state) STATE = data.state;
+        TURN_PICKS.clear();
+        TURN_CHOICE = '';
+        showBackupNotice(data.backupNotice || null);
+        if (!data.ok) showToast(data.error || 'Could not start interview');
+        else showToast('Guided Taste Interview started — Question 1 ready!');
+        render();
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✨ Start Guided Taste Builder'; }
+      }
+    }
+
+    async function submitInterviewAnswer() {
+      const iv = STATE?.settings?.tasteInterview;
+      const q = iv?.currentQuestion;
+      if (!q) return;
+      const noteEl = document.getElementById('interviewAnswerNote');
+      const answerText = noteEl ? noteEl.value.trim() : '';
+
+      if (q.type === 'ab_choice' && !TURN_CHOICE && !answerText) {
+        return showToast('Pick A, B, Both, Neither, or type a note first');
+      }
+      if (q.type === 'select_posts' && TURN_PICKS.size === 0 && !answerText) {
+        return showToast(`Pick ${q.minPicks || 1}–${q.maxPicks || 3} example posts below (or type a note)`);
+      }
+      if (q.type === 'open' && !answerText) {
+        return showToast('Type your answer first');
+      }
+
+      const btn = document.getElementById('btnSubmitInterview');
+      if (btn) { btn.disabled = true; btn.textContent = '✨ Analyzing & Preparing Next Question…'; }
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'interview_answer',
+            answerText,
+            selectedChoice: TURN_CHOICE,
+            selectedPostIds: [...TURN_PICKS],
+          }),
+        });
+        if (data.state) STATE = data.state;
+        TURN_PICKS.clear();
+        TURN_CHOICE = '';
+        showBackupNotice(data.backupNotice || null);
+        if (!data.ok) {
+          showToast(data.error || 'Could not process answer');
+        } else if (data.interview?.status === 'complete') {
+          showToast('✓ AI finished building Ace\'s optimal Relevance Rubric!');
+        } else {
+          const imgs = data.imagesAnalyzed || 0;
+          showToast(`Rubric updated${imgs ? ` (analyzed ${imgs} visual${imgs === 1 ? '' : 's'})` : ''} — Next question ready!`);
+        }
+        render();
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit & Next Question →'; }
+      }
+    }
+
+    async function applyInterviewRubric() {
+      const btn = document.getElementById('btnApplyInterview');
+      if (btn) { btn.disabled = true; btn.textContent = '✨ Applying Rubric & Re-Grading Queue…'; }
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'interview_apply', regrade: true }),
+        });
+        if (data.state) {
+          STATE = data.state;
+          TASTE_PICKS = new Set(STATE?.settings?.tastePickIds || []);
+        }
+        showBackupNotice(data.backupNotice || null);
+        if (!data.ok) {
+          showToast(data.error || 'Failed to apply rubric');
+        } else {
+          const n = data.scoreResult?.scored ?? 0;
+          showToast(`✓ Applied new Relevance Rubric & re-graded ${n} posts!`);
+          const critEl = document.getElementById('relevanceCriteriaInput');
+          if (critEl && STATE?.settings?.relevanceCriteria) {
+            critEl.value = STATE.settings.relevanceCriteria;
+          }
+        }
+        render();
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✓ Apply Rubric & Re-Grade All Pending Posts'; }
+      }
+    }
+
+    async function resetGuidedInterview() {
+      const data = await apiFetch('/api/taste', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'interview_reset' }),
+      });
+      if (data.state) STATE = data.state;
+      TURN_PICKS.clear();
+      TURN_CHOICE = '';
+      showToast('Taste Interview reset');
       render();
     }
 
@@ -1202,8 +1410,11 @@
 
       const btnTaste = document.getElementById('btnAceTaste');
       if (btnTaste) {
+        const ivStatus = STATE.settings?.tasteInterview?.status;
         btnTaste.classList.toggle('btn-primary', TASTE_MODE);
-        btnTaste.textContent = TASTE_MODE ? '← Back to Queue' : `🎨 Ace's Taste (${TASTE_PICKS.size})`;
+        btnTaste.textContent = TASTE_MODE
+          ? '← Back to Queue'
+          : (ivStatus === 'in_progress' ? '🎨 Ace\'s Taste (Resume)' : '🎨 Ace\'s Taste');
       }
 
       const pending = STATE.posts.filter(p => p.status === 'pending');
@@ -1228,48 +1439,168 @@
       document.getElementById('quickPastePanel').classList.toggle('open', !TASTE_MODE && ACTIVE_TAB === 'manual');
       document.getElementById('tasteStudioPanel').classList.toggle('open', TASTE_MODE);
 
+      const iv = STATE.settings?.tasteInterview || null;
+      const activeQuestion = TASTE_MODE && iv && iv.status === 'in_progress' ? iv.currentQuestion : null;
+
       if (TASTE_MODE) {
-        const countEl = document.getElementById('tastePickCount');
-        if (countEl) countEl.textContent = TASTE_PICKS.size;
+        const ivBox = document.getElementById('interviewContainer');
+        if (!iv || iv.status === 'idle') {
+          ivBox.innerHTML = `
+            <div class="interview-card">
+              <div class="interview-step">Guided AI Taste Architect</div>
+              <div class="interview-prompt">Build Ace's Relevance Grading Rubric Step-by-Step</div>
+              <div class="interview-helper">
+                The AI will ask you <strong>one focused question at a time</strong> — mixing A-vs-B priority tradeoffs and asking you to pick 1–3 visual examples from accounts Ace follows — until the Relevance rubric is dialed in.
+              </div>
+              <div class="actions">
+                <button id="btnStartInterview" class="btn-primary" onclick="startGuidedInterview()">✨ Start Guided Taste Builder</button>
+              </div>
+            </div>
+          `;
+        } else if (iv.status === 'in_progress' && activeQuestion) {
+          const q = activeQuestion;
+          const isSelectQ = q.type === 'select_posts';
+          const isAbQ = q.type === 'ab_choice';
+          ivBox.innerHTML = `
+            <div class="interview-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                <div class="interview-step" style="margin:0;">Question ${q.stepNumber} · ${isSelectQ ? (q.pickIntent === 'negative' ? 'Pick Low-Score / Skip Examples' : 'Pick Visual Examples from Following') : (isAbQ ? 'A vs. B Priority Tradeoff' : 'Nuance Check')}</div>
+                <div style="display:flex; gap:6px;">
+                  ${iv.turns.length >= 1 ? `<button class="btn-sm btn-done" onclick="applyInterviewRubric()">Finish Early &amp; Apply</button>` : ''}
+                  <button class="btn-sm btn-skip" onclick="resetGuidedInterview()">Restart</button>
+                </div>
+              </div>
+              ${iv.lastLearnedNote && iv.turns.length > 0 ? `<div class="learned-pill">✓ <strong>Rubric updated:</strong> ${escapeHtml(iv.lastLearnedNote)}</div>` : ''}
+              <div class="interview-prompt">${escapeHtml(q.prompt)}</div>
+              ${q.helperText ? `<div class="interview-helper">${escapeHtml(q.helperText)}</div>` : ''}
+
+              ${isAbQ ? `
+                <div class="ab-grid">
+                  <button type="button" class="ab-btn ${TURN_CHOICE === 'A' ? 'selected' : ''}" onclick="selectTurnChoice('A')">
+                    <span style="font-size:11px; color:var(--gold);">OPTION A</span>
+                    <span>${escapeHtml(q.optionA || 'Option A')}</span>
+                  </button>
+                  <button type="button" class="ab-btn ${TURN_CHOICE === 'B' ? 'selected' : ''}" onclick="selectTurnChoice('B')">
+                    <span style="font-size:11px; color:var(--gold);">OPTION B</span>
+                    <span>${escapeHtml(q.optionB || 'Option B')}</span>
+                  </button>
+                </div>
+                <div class="chips" style="margin-bottom:10px;">
+                  <button type="button" class="draft-pill ${TURN_CHOICE === 'BOTH' ? 'selected' : ''}" onclick="selectTurnChoice('BOTH')">Both Equally</button>
+                  <button type="button" class="draft-pill ${TURN_CHOICE === 'NEITHER' ? 'selected' : ''}" onclick="selectTurnChoice('NEITHER')">Neither / Low Priority</button>
+                </div>
+              ` : ''}
+
+              ${isSelectQ ? `
+                <div class="learned-pill" style="background:rgba(56,189,248,0.1); border-color:rgba(56,189,248,0.35); color:#7dd3fc;">
+                  🖼️ Pick <strong>${q.minPicks || 1}–${q.maxPicks || 3} example posts</strong> from the Followed Accounts grid below (<strong>${TURN_PICKS.size}</strong> selected for this question).
+                </div>
+              ` : ''}
+
+              <div class="form-row" style="margin-bottom:10px;">
+                <input id="interviewAnswerNote" type="text" style="flex:1; min-width:220px;" placeholder="${q.type === 'open' ? 'Type your answer...' : 'Optional extra note or nuance for Ace...'}" onkeydown="if(event.key==='Enter') submitInterviewAnswer()" />
+                <button id="btnSubmitInterview" class="btn-primary" onclick="submitInterviewAnswer()">Submit &amp; Next Question →</button>
+              </div>
+
+              <details style="font-size:12px; color:var(--muted);">
+                <summary style="cursor:pointer;">View Live Evolving Relevance Rubric (${iv.turns.length} answered)</summary>
+                <div style="margin-top:8px; padding:10px; background:#0c0d10; border:1px solid var(--border); border-radius:8px; color:#d1d5db; white-space:pre-wrap;">${escapeHtml(iv.draftRubric)}</div>
+              </details>
+            </div>
+          `;
+        } else if (iv.status === 'complete') {
+          ivBox.innerHTML = `
+            <div class="interview-card complete">
+              <div class="interview-step" style="color:var(--green);">✓ Optimal Relevance Rubric Ready (${iv.turns.length} Questions Completed)</div>
+              <div class="interview-prompt">${escapeHtml(iv.completionMessage || 'Ace\'s Relevance Grading Rubric is optimal and ready to grade your queue!')}</div>
+              ${iv.draftSummary ? `<div class="interview-helper" style="color:#d1d5db;">${escapeHtml(iv.draftSummary)}</div>` : ''}
+              <div style="padding:10px 12px; background:#0c0d10; border:1px solid var(--border); border-radius:8px; font-size:12px; color:#d1d5db; white-space:pre-wrap; margin-bottom:12px;">${escapeHtml(iv.draftRubric)}</div>
+              <div class="actions">
+                <button id="btnApplyInterview" class="btn-primary" onclick="applyInterviewRubric()">✓ Apply Rubric &amp; Re-Grade All Pending Posts</button>
+                <button onclick="startGuidedInterview()">Start Fresh Interview</button>
+              </div>
+            </div>
+          `;
+        }
+
         const summaryBox = document.getElementById('tasteSummaryBox');
-        if (STATE.settings?.tasteSummary) {
+        if (STATE.settings?.tasteSummary && (!iv || iv.status === 'idle')) {
           summaryBox.style.display = 'block';
-          summaryBox.innerHTML = `<div style="font-weight:700; color:var(--gold); margin-bottom:4px;">Current Ace Visual Taste DNA (${TASTE_PICKS.size} reference posts)</div><div>${escapeHtml(STATE.settings.tasteSummary)}</div>`;
+          summaryBox.innerHTML = `<div style="font-weight:700; color:var(--gold); margin-bottom:4px;">Active Ace Visual Taste DNA</div><div>${escapeHtml(STATE.settings.tasteSummary)}</div>`;
         } else {
           summaryBox.style.display = 'none';
         }
-        const tasteFilters = [
-          { id: 'following_followers', label: 'Following + Followers' },
+
+        const creators = [...new Set(
+          STATE.posts
+            .filter(p => p.authorUsername && (TASTE_FILTER === 'all' || p.sourceType === 'following' || p.sourceType === 'follower'))
+            .map(p => p.authorUsername)
+        )].sort();
+
+        if (TASTE_CREATOR !== 'all' && !creators.includes(TASTE_CREATOR)) {
+          TASTE_CREATOR = 'all';
+        }
+
+        const sourceFilters = [
           { id: 'following', label: 'Following Only' },
+          { id: 'following_followers', label: 'Following + Followers' },
           { id: 'follower', label: 'Followers Only' },
-          { id: 'selected', label: `Selected Picks (${TASTE_PICKS.size})` },
+          { id: 'newly_fetched', label: `Newly Fetched (${NEWLY_FETCHED_IDS.size})` },
           { id: 'all', label: 'All Posts' },
         ];
-        document.getElementById('tasteFilterRow').innerHTML = tasteFilters.map(f => `
-          <button class="draft-pill ${TASTE_FILTER === f.id ? 'selected' : ''}" onclick="TASTE_FILTER='${f.id}'; render();">${f.label}</button>
-        `).join('');
+
+        document.getElementById('tasteFilterRow').innerHTML = `
+          ${sourceFilters.map(f => `<button class="draft-pill ${TASTE_FILTER === f.id ? 'selected' : ''}" onclick="TASTE_FILTER='${f.id}'; render();">${f.label}</button>`).join('')}
+          <select onchange="TASTE_CREATOR=this.value; render();" style="padding:5px 9px; font-size:12px;">
+            <option value="all">Creator: All (${creators.length})</option>
+            ${creators.map(c => `<option value="${escapeHtml(c)}" ${TASTE_CREATOR === c ? 'selected' : ''}>@${escapeHtml(c)}</option>`).join('')}
+          </select>
+          <select onchange="TASTE_MEDIA=this.value; render();" style="padding:5px 9px; font-size:12px;">
+            <option value="all" ${TASTE_MEDIA === 'all' ? 'selected' : ''}>Media: All</option>
+            <option value="IMAGE" ${TASTE_MEDIA === 'IMAGE' ? 'selected' : ''}>Photos</option>
+            <option value="CAROUSEL_ALBUM" ${TASTE_MEDIA === 'CAROUSEL_ALBUM' ? 'selected' : ''}>Carousels</option>
+            <option value="VIDEO" ${TASTE_MEDIA === 'VIDEO' ? 'selected' : ''}>Reels / Videos</option>
+          </select>
+          <select onchange="TASTE_SORT=this.value; render();" style="padding:5px 9px; font-size:12px;">
+            <option value="date_added" ${TASTE_SORT === 'date_added' ? 'selected' : ''}>Sort: Date Added (Newest)</option>
+            <option value="post_date" ${TASTE_SORT === 'post_date' ? 'selected' : ''}>Sort: Post Date</option>
+            <option value="interactions" ${TASTE_SORT === 'interactions' ? 'selected' : ''}>Sort: Interactions</option>
+          </select>
+        `;
       }
 
       let list = TASTE_MODE ? STATE.posts : (ACTIVE_TAB === 'done' ? done : pending);
       if (TASTE_MODE) {
-        if (TASTE_FILTER === 'following_followers') {
-          list = list.filter(p => p.sourceType === 'following' || p.sourceType === 'follower');
-        } else if (TASTE_FILTER === 'following') {
+        if (TASTE_FILTER === 'following') {
           list = list.filter(p => p.sourceType === 'following');
+        } else if (TASTE_FILTER === 'following_followers') {
+          list = list.filter(p => p.sourceType === 'following' || p.sourceType === 'follower');
         } else if (TASTE_FILTER === 'follower') {
           list = list.filter(p => p.sourceType === 'follower');
-        } else if (TASTE_FILTER === 'selected') {
-          list = list.filter(p => TASTE_PICKS.has(p.id));
+        } else if (TASTE_FILTER === 'newly_fetched') {
+          list = list.filter(p => NEWLY_FETCHED_IDS.has(p.id));
         }
-        // Pin newly fetched posts FIRST at the very top so you never have to scroll to find them, then selected picks, then newest
+        if (TASTE_CREATOR !== 'all') {
+          list = list.filter(p => p.authorUsername === TASTE_CREATOR);
+        }
+        if (TASTE_MEDIA !== 'all') {
+          list = list.filter(p => p.mediaType === TASTE_MEDIA);
+        }
+        // Pin newly fetched posts FIRST, then current question picks, then chosen sort
         list = [...list].sort((a, b) => {
           const na = NEWLY_FETCHED_IDS.has(a.id) ? 1 : 0;
           const nb = NEWLY_FETCHED_IDS.has(b.id) ? 1 : 0;
           if (na !== nb) return nb - na;
-          const pa = TASTE_PICKS.has(a.id) ? 1 : 0;
-          const pb = TASTE_PICKS.has(b.id) ? 1 : 0;
-          if (pa !== pb) return pb - pa;
-          return (b.timestamp || b.fetchedAt || '').localeCompare(a.timestamp || a.fetchedAt || '');
+          const taPick = TURN_PICKS.has(a.id) ? 1 : 0;
+          const tbPick = TURN_PICKS.has(b.id) ? 1 : 0;
+          if (taPick !== tbPick) return tbPick - taPick;
+          if (TASTE_SORT === 'interactions') {
+            return getPostScores(b).interactionScore - getPostScores(a).interactionScore;
+          }
+          if (TASTE_SORT === 'post_date') {
+            return (b.timestamp || '').localeCompare(a.timestamp || '');
+          }
+          return (b.fetchedAt || b.timestamp || '').localeCompare(a.fetchedAt || a.timestamp || '');
         });
       } else if (!['all', 'done'].includes(ACTIVE_TAB)) {
         list = list.filter(p => p.sourceType === ACTIVE_TAB);
@@ -1337,6 +1668,7 @@
         const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
         const badgeLabel = { follower: 'Follower', following: 'Following', non_follower: 'Non-Follower', hashtag: p.sourceRef, manual: 'Quick Paste' }[p.sourceType] || p.sourceType;
         const isTastePicked = TASTE_PICKS.has(p.id);
+        const isTurnPicked = TASTE_MODE && TURN_PICKS.has(p.id);
         const isNewlyFetched = TASTE_MODE && NEWLY_FETCHED_IDS.has(p.id);
         const hasScore = typeof p.relevanceScore === 'number';
         const scoreCls = hasScore ? (p.relevanceScore >= 75 ? 'b-score-high' : (p.relevanceScore >= 45 ? 'b-score-mid' : 'b-score-low')) : 'b-score-low';
@@ -1359,7 +1691,7 @@
         }
 
         return `
-          <div class="card ${TASTE_MODE && isTastePicked ? 'taste-picked' : (isNewlyFetched ? 'newly-fetched' : '')}">
+          <div class="card ${isTurnPicked ? 'turn-picked' : (TASTE_MODE && isTastePicked ? 'taste-picked' : (isNewlyFetched ? 'newly-fetched' : ''))}">
             <div class="card-media ${useEmbedByDefault ? 'is-embed' : ''}">
               ${imgSrc
                 ? `<img src="${escapeHtml(imgSrc)}" alt="Post preview" loading="lazy" onerror='onImgError(this, ${JSON.stringify(p.permalink)})' />
@@ -1429,9 +1761,15 @@
 
               ${TASTE_MODE ? `
                 <div class="card-footer" style="margin-top:auto;">
-                  <button class="${isTastePicked ? 'btn-primary' : ''}" style="flex:1; justify-content:center;" onclick='toggleTastePick(${JSON.stringify(p.id)})'>
-                    ${isTastePicked ? '★ Selected for Ace\'s Taste' : '☆ Select for Ace\'s Taste'}
-                  </button>
+                  ${activeQuestion && activeQuestion.type === 'select_posts' ? `
+                    <button class="${isTurnPicked ? 'btn-primary' : ''}" style="flex:1; justify-content:center;" onclick='toggleTurnPick(${JSON.stringify(p.id)}, ${activeQuestion.maxPicks || 3})'>
+                      ${isTurnPicked ? '✓ Picked for Question ' + activeQuestion.stepNumber : '+ Pick for Question ' + activeQuestion.stepNumber}
+                    </button>
+                  ` : `
+                    <button class="${isTastePicked ? 'btn-primary' : ''}" style="flex:1; justify-content:center;" onclick='toggleTastePick(${JSON.stringify(p.id)})'>
+                      ${isTastePicked ? '★ Saved Reference' : '☆ Save Reference'}
+                    </button>
+                  `}
                   <a class="btn" href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open ↗</a>
                   <button class="btn-reject" onclick='setStatus(${JSON.stringify(p.id)}, "rejected")' title="Permanently reject from comment queue">✕</button>
                 </div>
