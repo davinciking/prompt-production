@@ -56,3 +56,37 @@ test("MemoryEngageStore tracks accounts, hashtags, manual posts, and status stat
   assert.equal(state.stats.doneTotal, 1);
   assert.equal(state.stats.doneToday, 1);
 });
+
+test("buildDashboardState sorts pending posts by relevanceScore descending and persists custom criteria", async () => {
+  const store = new MemoryEngageStore();
+  const config = loadConfig();
+
+  const defaultSettings = await store.getSettings();
+  assert.ok(defaultSettings.relevanceCriteria.toLowerCase().includes("sneakers"));
+
+  await store.saveSettings({
+    relevanceCriteria: "NBA tunnel fits and Japanese selvedge denim only",
+    updatedAt: new Date().toISOString(),
+  });
+
+  const pLow = await addManualPost(store, "https://www.instagram.com/p/low1/", "user1", "random coffee");
+  const pHigh = await addManualPost(store, "https://www.instagram.com/p/high1/", "user2", "NBA tunnel selvedge fit");
+  const pUnscored = await addManualPost(store, "https://www.instagram.com/p/none1/", "user3", "unscored post");
+
+  const lowObj = (await store.getPost(pLow))!;
+  lowObj.relevanceScore = 25;
+  lowObj.relevanceReason = "Off-topic coffee post";
+  await store.savePost(lowObj);
+
+  const highObj = (await store.getPost(pHigh))!;
+  highObj.relevanceScore = 95;
+  highObj.relevanceReason = "Direct NBA tunnel selvedge fit check";
+  await store.savePost(highObj);
+
+  const state = await buildDashboardState(store, config);
+  assert.equal(state.settings.relevanceCriteria, "NBA tunnel fits and Japanese selvedge denim only");
+  assert.deepEqual(
+    state.posts.map((p) => p.id),
+    [pHigh, pLow, pUnscored]
+  );
+});

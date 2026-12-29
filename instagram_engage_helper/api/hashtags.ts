@@ -1,4 +1,5 @@
 import { loadConfig } from "../lib/config.js";
+import { scorePostsRelevance } from "../lib/gemini.js";
 import { addWatchedHashtag, cleanTag, fetchHashtagPosts } from "../lib/instagram.js";
 import { isAuthorized, unauthorizedResponse } from "../lib/security.js";
 import { buildDashboardState, createStore } from "../lib/store.js";
@@ -17,6 +18,9 @@ export async function POST(request: Request): Promise<Response> {
     const store = createStore(config);
     await addWatchedHashtag(store, tag);
     const fetchResult = await fetchHashtagPosts(store, config, tag, 4);
+    if (config.geminiApiKey && fetchResult.newPosts > 0) {
+      await scorePostsRelevance(store, config, { force: false, limit: 15 });
+    }
     const state = await buildDashboardState(store, config);
     return Response.json({ ok: true, fetch: fetchResult, state });
   } catch (err) {

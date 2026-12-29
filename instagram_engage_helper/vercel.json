@@ -7,6 +7,12 @@
     "api/draft.ts": {
       "maxDuration": 60
     },
+    "api/score.ts": {
+      "maxDuration": 60
+    },
+    "api/settings.ts": {
+      "maxDuration": 60
+    },
     "api/accounts.ts": {
       "maxDuration": 30
     },
