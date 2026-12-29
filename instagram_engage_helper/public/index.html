@@ -424,6 +424,18 @@
       return res.json();
     }
 
+    function onImgError(imgEl) {
+      imgEl.style.display = 'none';
+      const fallback = imgEl.nextElementSibling;
+      if (fallback && fallback.classList.contains('placeholder')) {
+        fallback.style.display = 'block';
+      }
+    }
+
+    function proxyImgUrl(rawUrl) {
+      if (!rawUrl) return '';
+      return '/api/image?url=' + encodeURIComponent(rawUrl);
+    }
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -792,7 +804,8 @@
       const angleLabels = { fit_critique: 'Fit / Detail', banter: 'Banter', question: 'Question' };
 
       grid.innerHTML = list.map(p => {
-        const imgSrc = p.thumbnailUrl || (p.mediaType !== 'VIDEO' ? p.mediaUrl : '');
+        const rawImg = p.thumbnailUrl || (p.mediaType !== 'VIDEO' ? p.mediaUrl : '');
+        const imgSrc = proxyImgUrl(rawImg);
         const drafts = p.drafts || [];
         const initialText = p.postedComment || (drafts[0] ? drafts[0].text : '');
         const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
@@ -805,7 +818,8 @@
           <div class="card">
             <div class="card-media">
               ${imgSrc
-                ? `<img src="${escapeHtml(imgSrc)}" alt="Post preview" loading="lazy" onerror="this.style.display='none'" />`
+                ? `<img src="${escapeHtml(imgSrc)}" alt="Post preview" loading="lazy" onerror="onImgError(this)" />
+                   <div class="placeholder" style="display:none;">${escapeHtml(p.mediaType)} preview expired or unavailable<br/><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open Post on Instagram ↗</a></div>`
                 : `<div class="placeholder">${escapeHtml(p.mediaType)}<br/><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Preview on Instagram ↗</a></div>`
               }
               <div class="badge-row">
