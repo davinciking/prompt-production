@@ -7,25 +7,19 @@
     "api/draft.ts": {
       "maxDuration": 60
     },
-    "api/score.ts": {
-      "maxDuration": 60
-    },
     "api/settings.ts": {
       "maxDuration": 60
     },
     "api/taste.ts": {
       "maxDuration": 60
     },
-    "api/import-accounts.ts": {
-      "maxDuration": 60
-    },
     "api/accounts.ts": {
-      "maxDuration": 30
+      "maxDuration": 60
     },
     "api/hashtags.ts": {
       "maxDuration": 30
     },
-    "api/manual-post.ts": {
+    "api/post-status.ts": {
       "maxDuration": 30
     }
   }

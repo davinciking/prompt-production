@@ -11,12 +11,24 @@ export async function POST(request: Request): Promise<Response> {
   }
   try {
     const body = (await request.json().catch(() => ({}))) as {
-      action?: "save_picks" | "synthesize" | "fetch_more_following";
+      action?: "save_picks" | "synthesize" | "fetch_more_following" | "score";
       postIds?: string[];
       regrade?: boolean;
+      force?: boolean;
+      limit?: number;
     };
     const store = createStore(config);
     const action = body.action ?? "synthesize";
+
+    if (action === "score") {
+      const result = await scorePostsRelevance(store, config, {
+        force: Boolean(body.force),
+        limit: body.limit ? Number(body.limit) : 80,
+        postIds: Array.isArray(body.postIds) ? body.postIds.map(String) : undefined,
+      });
+      const state = await buildDashboardState(store, config);
+      return Response.json({ ok: result.ok, result, state });
+    }
 
     if (action === "save_picks") {
       const settings = await store.getSettings();
