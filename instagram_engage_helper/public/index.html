@@ -415,7 +415,7 @@
       </div>
       <div class="actions">
         <button id="btnRefresh" class="btn-primary" onclick="refreshFeed()">↻ Refresh Feed</button>
-        <button id="btnGradeAll" onclick="gradeAll(false)">🎯 Grade Relevance</button>
+        <button id="btnGradeAll" onclick="gradeAll()">🎯 Grade Relevance</button>
         <button id="btnDraftAll" onclick="draftAll()">✨ Draft AI Comments</button>
         <button onclick="toggleRelevanceDrawer()">⚙️ Ace's Interests</button>
         <button onclick="toggleDrawer()">+ Watchlist / Hashtags</button>
@@ -695,16 +695,19 @@
       }
     }
 
-    async function gradeAll(force = false) {
+    async function gradeAll(forceParam = null) {
       const btn = document.getElementById('btnGradeAll');
+      // If all pending posts already have a score, force re-grade everything instead of grading 0 posts
+      const hasUnscored = (STATE?.posts || []).some(p => p.status === 'pending' && typeof p.relevanceScore !== 'number');
+      const force = forceParam !== null ? forceParam : !hasUnscored;
       btn.disabled = true;
-      btn.textContent = '🎯 Grading…';
+      btn.textContent = force ? '🎯 Re-Grading All…' : '🎯 Grading New…';
       try {
-        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'score', force, limit: 80 }) });
+        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'score', force, limit: 120 }) });
         if (data.state) STATE = data.state;
         showBackupNotice(data.result?.backupNotice || null);
         if (data.result?.error) showToast(data.result.error);
-        else showToast(`Graded ${data.result?.scored ?? 0} post${data.result?.scored === 1 ? '' : 's'} by relevance${data.result?.usedBackup ? ' (backup model used)' : ''}`);
+        else showToast(`${force ? 'Re-graded' : 'Graded'} ${data.result?.scored ?? 0} post${data.result?.scored === 1 ? '' : 's'} by relevance${data.result?.usedBackup ? ' (backup model used)' : ''}`);
         render();
       } catch (e) {
         showToast(e.message);
