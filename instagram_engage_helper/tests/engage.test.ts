@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadConfig } from "../lib/config.js";
-import { generateWithFallback } from "../lib/gemini.js";
+import { fetchMediaPartsForPost, generateWithFallback } from "../lib/gemini.js";
 import { addManualPost, addWatchedAccount, addWatchedHashtag, cleanTag, cleanUsername } from "../lib/instagram.js";
 import { isAuthorized } from "../lib/security.js";
 import { buildDashboardState, MemoryEngageStore } from "../lib/store.js";
@@ -112,4 +112,29 @@ test("generateWithFallback switches to backup model on 503 high demand and retur
   assert.equal(res.usedBackup, true);
   assert.ok(res.backupNotice && res.backupNotice.includes("gemini-3.5-flash"));
   assert.deepEqual(calls, ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash"]);
+});
+
+test("fetchMediaPartsForPost flags caption_only when a video has no media or thumbnail URL", async () => {
+  const res = await fetchMediaPartsForPost({
+    id: "vid1",
+    sourceType: "hashtag",
+    sourceRef: "#menswear",
+    authorUsername: "",
+    mediaType: "VIDEO",
+    caption: "Fit check",
+    permalink: "https://www.instagram.com/reel/abc/",
+    mediaUrl: "",
+    thumbnailUrl: "",
+    timestamp: "",
+    likeCount: 0,
+    commentsCount: 0,
+    status: "pending",
+    postedComment: "",
+    actedAt: null,
+    fetchedAt: new Date().toISOString(),
+    drafts: [],
+  });
+  assert.equal(res.mediaMode, "caption_only");
+  assert.equal(res.parts.length, 0);
+  assert.ok(res.mediaNote.toLowerCase().includes("caption only"));
 });

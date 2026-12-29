@@ -113,6 +113,9 @@ async function upsertPost(
       existing.commentsCount = input.commentsCount ?? existing.commentsCount;
       if (input.mediaUrl) existing.mediaUrl = input.mediaUrl;
       if (input.thumbnailUrl) existing.thumbnailUrl = input.thumbnailUrl;
+      if (input.childMediaUrls && input.childMediaUrls.length > 0) {
+        existing.childMediaUrls = input.childMediaUrls;
+      }
       await store.savePost(existing);
     }
     return false;
@@ -177,17 +180,28 @@ export async function autoseed(store: EngageStore, config: AppConfig) {
   return { addedAccounts, addedHashtags, errors };
 }
 
-function extractPreviewUrls(m: Record<string, any>): { mediaUrl: string; thumbnailUrl: string } {
+function extractPreviewUrls(m: Record<string, any>): {
+  mediaUrl: string;
+  thumbnailUrl: string;
+  childMediaUrls: string[];
+} {
   let mediaUrl = String(m.media_url ?? "");
   let thumbnailUrl = String(m.thumbnail_url ?? "");
-  // For CAROUSEL_ALBUM, fall back to the first child image if parent media_url is absent
+  const childMediaUrls: string[] = [];
   const children: any[] = m?.children?.data ?? [];
-  if (!mediaUrl && children.length > 0) {
-    const firstImg = children.find((c) => c?.media_type === "IMAGE" && c?.media_url) ?? children[0];
-    if (firstImg?.media_url) mediaUrl = String(firstImg.media_url);
-    if (!thumbnailUrl && firstImg?.thumbnail_url) thumbnailUrl = String(firstImg.thumbnail_url);
+  for (const c of children) {
+    const url =
+      c?.media_type === "VIDEO"
+        ? String(c?.thumbnail_url ?? "")
+        : String(c?.media_url ?? c?.thumbnail_url ?? "");
+    if (url && childMediaUrls.length < 5) {
+      childMediaUrls.push(url);
+    }
   }
-  return { mediaUrl, thumbnailUrl };
+  if (!mediaUrl && childMediaUrls.length > 0) {
+    mediaUrl = childMediaUrls[0];
+  }
+  return { mediaUrl, thumbnailUrl, childMediaUrls };
 }
 
 export async function fetchAccountPosts(
@@ -232,7 +246,7 @@ export async function fetchAccountPosts(
 
   for (const m of mediaList) {
     if (!m?.id || !m?.permalink) continue;
-    const { mediaUrl, thumbnailUrl } = extractPreviewUrls(m);
+    const { mediaUrl, thumbnailUrl, childMediaUrls } = extractPreviewUrls(m);
     const inserted = await upsertPost(store, {
       id: String(m.id),
       sourceType: relationship as PostSourceType,
@@ -243,6 +257,7 @@ export async function fetchAccountPosts(
       permalink: String(m.permalink),
       mediaUrl,
       thumbnailUrl,
+      childMediaUrls,
       timestamp: String(m.timestamp ?? ""),
       likeCount: typeof m.like_count === "number" ? m.like_count : null,
       commentsCount: typeof m.comments_count === "number" ? m.comments_count : null,
@@ -305,7 +320,7 @@ export async function fetchHashtagPosts(
     }
     for (const m of edgeRes.data?.data ?? []) {
       if (!m?.id || !m?.permalink) continue;
-      const { mediaUrl, thumbnailUrl } = extractPreviewUrls(m);
+      const { mediaUrl, thumbnailUrl, childMediaUrls } = extractPreviewUrls(m);
       const inserted = await upsertPost(store, {
         id: String(m.id),
         sourceType: "hashtag",
@@ -316,6 +331,7 @@ export async function fetchHashtagPosts(
         permalink: String(m.permalink),
         mediaUrl,
         thumbnailUrl,
+        childMediaUrls,
         timestamp: String(m.timestamp ?? ""),
         likeCount: typeof m.like_count === "number" ? m.like_count : null,
         commentsCount: typeof m.comments_count === "number" ? m.comments_count : null,

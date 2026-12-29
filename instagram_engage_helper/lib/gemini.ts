@@ -1,6 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import type { AppConfig } from "./config.js";
-import type { CommentDraft, EngageStore, QueuedPost } from "./store.js";
+import type { CommentDraft, DraftMediaMode, EngageStore, QueuedPost } from "./store.js";
 
 /**
  * Distilled from:
@@ -25,23 +25,106 @@ const ACE_OUTREACH_SYSTEM_INSTRUCTION = `You are drafting Instagram comments as 
 - Reference something SPECIFIC from the caption or image (a silhouette, hem break, fabric weight, garment detail, or cultural take).
 - Return exactly 3 distinct options in JSON with angles: "fit_critique", "banter", and "question".`;
 
-async function fetchImageInlineData(post: QueuedPost): Promise<{ mimeType: string; data: string } | null> {
-  const url =
-    post.thumbnailUrl ||
-    (post.mediaUrl && (post.mediaType === "IMAGE" || post.mediaType === "CAROUSEL_ALBUM") ? post.mediaUrl : "");
-  if (!url) return null;
+interface InlineMediaPart {
+  inlineData: { mimeType: string; data: string };
+}
 
+async function fetchBinaryInlineData(
+  url: string,
+  allowedPrefix: "image/" | "video/",
+  maxBytes: number
+): Promise<InlineMediaPart | null> {
+  if (!url) return null;
   try {
     const res = await fetch(url, { headers: { "User-Agent": "AceEngageCopilot/1.0" } });
     if (!res.ok) return null;
-    const mimeType = (res.headers.get("content-type") ?? "image/jpeg").split(";")[0].trim();
-    if (!mimeType.startsWith("image/")) return null;
+    const lenHeader = Number(res.headers.get("content-length") ?? "0");
+    if (lenHeader > maxBytes) return null;
+    const mimeType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (!mimeType.startsWith(allowedPrefix)) return null;
     const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length === 0 || buf.length > 3 * 1024 * 1024) return null;
-    return { mimeType, data: buf.toString("base64") };
+    if (buf.length === 0 || buf.length > maxBytes) return null;
+    return { inlineData: { mimeType, data: buf.toString("base64") } };
   } catch {
     return null;
   }
+}
+
+export async function fetchMediaPartsForPost(post: QueuedPost): Promise<{
+  parts: InlineMediaPart[];
+  mediaMode: DraftMediaMode;
+  mediaNote: string;
+}> {
+  // 1. Video / Reel: attempt to download mp4 (up to 12 MB) so Gemini actually watches it
+  if (post.mediaType === "VIDEO" || post.mediaType === "REEL") {
+    if (post.mediaUrl) {
+      const vid = await fetchBinaryInlineData(post.mediaUrl, "video/", 12 * 1024 * 1024);
+      if (vid) {
+        return {
+          parts: [vid],
+          mediaMode: "video",
+          mediaNote: "AI watched the Reel video + read caption",
+        };
+      }
+    }
+    if (post.thumbnailUrl) {
+      const thumb = await fetchBinaryInlineData(post.thumbnailUrl, "image/", 3 * 1024 * 1024);
+      if (thumb) {
+        return {
+          parts: [thumb],
+          mediaMode: "image",
+          mediaNote: "AI saw video cover frame only (full video unavailable) + caption",
+        };
+      }
+    }
+    return {
+      parts: [],
+      mediaMode: "caption_only",
+      mediaNote: "Caption only — Meta omitted or expired this video's media URL",
+    };
+  }
+
+  // 2. Carousel: fetch up to 4 child slide images so Gemini sees the full carousel
+  if (post.mediaType === "CAROUSEL_ALBUM" && post.childMediaUrls && post.childMediaUrls.length > 0) {
+    const parts: InlineMediaPart[] = [];
+    for (const url of post.childMediaUrls.slice(0, 4)) {
+      const img = await fetchBinaryInlineData(url, "image/", 2.5 * 1024 * 1024);
+      if (img) parts.push(img);
+    }
+    if (parts.length > 1) {
+      return {
+        parts,
+        mediaMode: "multi_image",
+        mediaNote: `AI viewed ${parts.length} carousel slides + caption`,
+      };
+    }
+    if (parts.length === 1) {
+      return {
+        parts,
+        mediaMode: "image",
+        mediaNote: "AI viewed 1 carousel slide + caption",
+      };
+    }
+  }
+
+  // 3. Single image or fallback cover thumbnail
+  const singleUrl = post.thumbnailUrl || post.mediaUrl || "";
+  if (singleUrl) {
+    const img = await fetchBinaryInlineData(singleUrl, "image/", 3 * 1024 * 1024);
+    if (img) {
+      return {
+        parts: [img],
+        mediaMode: "image",
+        mediaNote: "AI viewed the post photo + caption",
+      };
+    }
+  }
+
+  return {
+    parts: [],
+    mediaMode: "caption_only",
+    mediaNote: "Caption only — image unavailable or expired (try Refresh Feed)",
+  };
 }
 
 export function isFallbackWorthyGeminiError(err: unknown): boolean {
@@ -118,6 +201,8 @@ export async function draftCommentsForPost(
   ok: boolean;
   skipped?: boolean;
   drafts?: CommentDraft[];
+  mediaMode?: DraftMediaMode;
+  mediaNote?: string;
   modelUsed?: string;
   usedBackup?: boolean;
   backupNotice?: string | null;
@@ -149,13 +234,8 @@ export async function draftCommentsForPost(
     `Caption:\n${(post.caption || "(no caption)").slice(0, 1200)}`,
   ].join("\n");
 
-  const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
-    { text: userPrompt },
-  ];
-  const img = await fetchImageInlineData(post);
-  if (img) {
-    parts.push({ inlineData: img });
-  }
+  const { parts: mediaParts, mediaMode, mediaNote } = await fetchMediaPartsForPost(post);
+  const parts: Array<{ text: string } | InlineMediaPart> = [{ text: userPrompt }, ...mediaParts];
 
   try {
     const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
@@ -198,8 +278,10 @@ export async function draftCommentsForPost(
       .filter((d) => d.text.length > 0);
 
     post.drafts = drafts;
+    post.lastDraftMediaMode = mediaMode;
+    post.lastDraftMediaNote = mediaNote;
     await store.savePost(post);
-    return { postId: post.id, ok: true, drafts, modelUsed, usedBackup, backupNotice };
+    return { postId: post.id, ok: true, drafts, mediaMode, mediaNote, modelUsed, usedBackup, backupNotice };
   } catch (err) {
     return {
       postId: post.id,

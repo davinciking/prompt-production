@@ -33,6 +33,8 @@ export interface CommentDraft {
   createdAt: string;
 }
 
+export type DraftMediaMode = "video" | "multi_image" | "image" | "caption_only";
+
 export interface QueuedPost {
   id: string;
   sourceType: PostSourceType;
@@ -43,6 +45,7 @@ export interface QueuedPost {
   permalink: string;
   mediaUrl: string;
   thumbnailUrl: string;
+  childMediaUrls?: string[];
   timestamp: string;
   likeCount: number | null;
   commentsCount: number | null;
@@ -51,6 +54,8 @@ export interface QueuedPost {
   actedAt: string | null;
   fetchedAt: string;
   drafts: CommentDraft[];
+  lastDraftMediaMode?: DraftMediaMode | null;
+  lastDraftMediaNote?: string;
   relevanceScore?: number | null;
   relevanceReason?: string;
   relevanceScoredAt?: string | null;

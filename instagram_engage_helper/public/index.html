@@ -243,18 +243,77 @@
     .b-score-mid { color: var(--gold); border-color: rgba(234, 179, 8, 0.45); }
     .b-score-low { color: var(--muted); }
 
-    .rel-reason {
+    .grade-wrap {
+      position: relative;
+      display: inline-block;
+    }
+    .grade-pill {
       font-size: 11px;
-      color: var(--muted);
-      background: #101217;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--panel-2);
       border: 1px solid var(--border);
-      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .grade-pill:hover { filter: brightness(1.15); }
+    .grade-popover {
+      display: none;
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 250px;
+      background: #181b22;
+      border: 1px solid #383e4d;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      z-index: 40;
+      line-height: 1.4;
+      text-align: left;
+    }
+    .grade-wrap:hover .grade-popover,
+    .grade-wrap.open .grade-popover {
+      display: block;
+    }
+    .grade-popover .gp-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .media-flag {
+      font-size: 11px;
+      font-weight: 600;
       padding: 5px 8px;
-      display: flex;
+      border-radius: 7px;
+      display: inline-flex;
       align-items: center;
       gap: 6px;
+      width: fit-content;
     }
-    .rel-reason strong { color: var(--text); }
+    .flag-warn {
+      background: rgba(234, 179, 8, 0.13);
+      border: 1px solid rgba(234, 179, 8, 0.42);
+      color: #fde047;
+    }
+    .flag-video {
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      color: #86efac;
+    }
+    .flag-visual {
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #7dd3fc;
+    }
 
     .card-body { padding: 13px 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
     .meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
@@ -483,6 +542,18 @@
       if (!rawUrl) return '';
       return '/api/image?url=' + encodeURIComponent(rawUrl);
     }
+    function toggleGradePopover(btn, ev) {
+      ev.stopPropagation();
+      const wrap = btn.closest('.grade-wrap');
+      const wasOpen = wrap.classList.contains('open');
+      document.querySelectorAll('.grade-wrap.open').forEach(el => el.classList.remove('open'));
+      if (!wasOpen) wrap.classList.add('open');
+    }
+
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.grade-wrap.open').forEach(el => el.classList.remove('open'));
+    });
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -660,7 +731,12 @@
         if (data.state) STATE = data.state;
         showBackupNotice(data.result?.backupNotice || null);
         if (data.result?.error) showToast(data.result.error);
-        else showToast(data.result?.usedBackup ? 'Updated Ace drafts (backup model used)' : 'Updated Ace drafts');
+        else if (data.result?.mediaMode === 'caption_only') {
+          showToast('⚠️ Drafted from caption only — AI could not see this media');
+        } else {
+          const modeHint = data.result?.mediaMode === 'video' ? ' (watched video)' : (data.result?.mediaMode === 'multi_image' ? ' (viewed slides)' : '');
+          showToast(`Updated Ace drafts${modeHint}${data.result?.usedBackup ? ' · backup model' : ''}`);
+        }
         render();
       } catch (e) {
         showToast(e.message);
@@ -861,7 +937,22 @@
         const badgeLabel = { follower: 'Follower', non_follower: 'Non-Follower', hashtag: p.sourceRef, manual: 'Quick Paste' }[p.sourceType] || p.sourceType;
         const hasScore = typeof p.relevanceScore === 'number';
         const scoreCls = hasScore ? (p.relevanceScore >= 75 ? 'b-score-high' : (p.relevanceScore >= 45 ? 'b-score-mid' : 'b-score-low')) : 'b-score-low';
-        const scoreBadge = hasScore ? `🎯 ${p.relevanceScore}/100` : p.mediaType;
+
+        const hasAnyMediaForAi = Boolean(
+          p.mediaUrl || p.thumbnailUrl || (Array.isArray(p.childMediaUrls) && p.childMediaUrls.length > 0)
+        );
+        let mediaFlagHtml = '';
+        if (p.lastDraftMediaMode === 'caption_only') {
+          mediaFlagHtml = `<div class="media-flag flag-warn" title="${escapeHtml(p.lastDraftMediaNote || '')}">⚠️ Drafted from caption only — AI couldn't see media</div>`;
+        } else if (p.lastDraftMediaMode === 'video') {
+          mediaFlagHtml = `<div class="media-flag flag-video" title="${escapeHtml(p.lastDraftMediaNote || '')}">🎬 ${escapeHtml(p.lastDraftMediaNote || 'AI watched video')}</div>`;
+        } else if (p.lastDraftMediaMode === 'multi_image') {
+          mediaFlagHtml = `<div class="media-flag flag-visual" title="${escapeHtml(p.lastDraftMediaNote || '')}">🖼️ ${escapeHtml(p.lastDraftMediaNote || 'AI viewed carousel slides')}</div>`;
+        } else if (p.lastDraftMediaMode === 'image') {
+          mediaFlagHtml = `<div class="media-flag flag-visual" title="${escapeHtml(p.lastDraftMediaNote || '')}">👁️ ${escapeHtml(p.lastDraftMediaNote || 'AI viewed image')}</div>`;
+        } else if (!hasAnyMediaForAi) {
+          mediaFlagHtml = `<div class="media-flag flag-warn" title="Meta did not provide a downloadable media URL for this post (common on Reels with copyrighted audio or manual links).">⚠️ AI can't see media — caption only</div>`;
+        }
 
         return `
           <div class="card">
@@ -874,22 +965,32 @@
                     ? `<iframe src="${escapeHtml(embedSrc)}" loading="lazy" allowtransparency="true" allowfullscreen="true" scrolling="no" title="Instagram post embed"></iframe>`
                     : `<div class="placeholder">${escapeHtml(p.mediaType)}<br/><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Preview on Instagram ↗</a></div>`)
               }
-              <div class="badge-row">
-                <span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(badgeLabel)}</span>
-                <span class="badge ${scoreCls}" title="${escapeHtml(p.relevanceReason || 'Not graded yet')}">${escapeHtml(scoreBadge)}</span>
-              </div>
+              ${!useEmbedByDefault ? `
+                <div class="badge-row">
+                  <span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(badgeLabel)}</span>
+                  <span class="badge">${escapeHtml(p.mediaType)}</span>
+                </div>
+              ` : ''}
             </div>
             <div class="card-body">
               <div class="meta">
-                <span class="handle">${escapeHtml(handleLabel)}</span>
-                <span>${timeAgo(p.timestamp)} ${p.likeCount != null ? `· ♥ ${p.likeCount}` : ''} ${p.commentsCount != null ? `· 💬 ${p.commentsCount}` : ''}</span>
-              </div>
-              ${hasScore && p.relevanceReason ? `
-                <div class="rel-reason">
-                  <span>🎯 <strong>${p.relevanceScore}</strong></span>
-                  <span>${escapeHtml(p.relevanceReason)}</span>
+                <div>
+                  <span class="handle">${escapeHtml(handleLabel)}</span>
+                  <div style="font-size:11px; color:var(--muted);">${timeAgo(p.timestamp)} ${p.likeCount != null ? `· ♥ ${p.likeCount}` : ''} ${p.commentsCount != null ? `· 💬 ${p.commentsCount}` : ''}</div>
                 </div>
-              ` : ''}
+                ${hasScore ? `
+                  <div class="grade-wrap">
+                    <button type="button" class="grade-pill ${scoreCls}" onclick="toggleGradePopover(this, event)" aria-label="Show relevance grade explanation">
+                      🎯 ${p.relevanceScore}/100 ⓘ
+                    </button>
+                    <div class="grade-popover" onclick="event.stopPropagation()">
+                      <div class="gp-title">Ace Relevance: ${p.relevanceScore} / 100</div>
+                      <div>${escapeHtml(p.relevanceReason || 'Graded against your Ace Interests criteria.')}</div>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+              ${mediaFlagHtml}
               <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
 
               ${drafts.length ? `
