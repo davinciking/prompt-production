@@ -19,7 +19,11 @@ export async function POST(request: Request): Promise<Response> {
     if (!username) {
       return Response.json({ ok: false, error: "Username is required" }, { status: 400 });
     }
-    const relationship: Relationship = body.relationship === "follower" ? "follower" : "non_follower";
+    const relRaw = String(body.relationship ?? "non_follower");
+    const relationship: Relationship =
+      relRaw === "follower" || relRaw === "following" || relRaw === "non_follower"
+        ? relRaw
+        : "non_follower";
     const note = String(body.note ?? "").trim();
 
     const store = createStore(config);

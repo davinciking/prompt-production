@@ -1,9 +1,9 @@
 import { Redis } from "@upstash/redis";
 import type { AppConfig } from "./config.js";
 
-export type Relationship = "follower" | "non_follower";
+export type Relationship = "follower" | "following" | "non_follower";
 export type AccountSource = "auto_commenter" | "manual" | "import";
-export type PostSourceType = "follower" | "non_follower" | "hashtag" | "manual";
+export type PostSourceType = "follower" | "following" | "non_follower" | "hashtag" | "manual";
 export type PostStatus = "pending" | "done" | "skipped";
 
 export interface WatchedAccount {
@@ -64,6 +64,9 @@ export interface QueuedPost {
 export interface EngageSettings {
   relevanceCriteria: string;
   updatedAt: string;
+  tastePickIds?: string[];
+  tasteSummary?: string;
+  tasteUpdatedAt?: string;
 }
 
 export const DEFAULT_RELEVANCE_CRITERIA =
@@ -192,8 +195,21 @@ export class UpstashEngageStore implements EngageStore {
 
   async getSettings(): Promise<EngageSettings> {
     const saved = parseJson<EngageSettings>(await this.redis.get(SETTINGS_KEY));
-    if (saved && saved.relevanceCriteria) return saved;
-    return { relevanceCriteria: DEFAULT_RELEVANCE_CRITERIA, updatedAt: "" };
+    if (saved && saved.relevanceCriteria) {
+      return {
+        tastePickIds: [],
+        tasteSummary: "",
+        tasteUpdatedAt: "",
+        ...saved,
+      };
+    }
+    return {
+      relevanceCriteria: DEFAULT_RELEVANCE_CRITERIA,
+      updatedAt: "",
+      tastePickIds: [],
+      tasteSummary: "",
+      tasteUpdatedAt: "",
+    };
   }
 
   async saveSettings(settings: EngageSettings): Promise<void> {
@@ -208,6 +224,9 @@ export class MemoryEngageStore implements EngageStore {
   private settings: EngageSettings = {
     relevanceCriteria: DEFAULT_RELEVANCE_CRITERIA,
     updatedAt: "",
+    tastePickIds: [],
+    tasteSummary: "",
+    tasteUpdatedAt: "",
   };
 
   async getAccount(username: string): Promise<WatchedAccount | null> {
@@ -288,8 +307,11 @@ export async function buildDashboardState(store: EngageStore, config: AppConfig)
     store.getSettings(),
   ]);
 
+  const relRank: Record<Relationship, number> = { follower: 0, following: 1, non_follower: 2 };
   accounts.sort((a, b) => {
-    if (a.relationship !== b.relationship) return a.relationship === "follower" ? -1 : 1;
+    const ra = relRank[a.relationship] ?? 3;
+    const rb = relRank[b.relationship] ?? 3;
+    if (ra !== rb) return ra - rb;
     return b.addedAt.localeCompare(a.addedAt);
   });
 

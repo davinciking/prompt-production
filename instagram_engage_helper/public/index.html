@@ -124,6 +124,7 @@
     .chip:hover { border-color: var(--gold); text-decoration: none; }
     .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
     .dot-follower { background: var(--green); }
+    .dot-following { background: var(--gold); }
     .dot-non { background: var(--blue); }
     .chip .tag-mini { font-size: 10px; color: var(--muted); }
 
@@ -236,9 +237,37 @@
       backdrop-filter: blur(4px);
     }
     .b-follower { color: var(--green); }
+    .b-following { color: var(--gold); }
     .b-non_follower { color: var(--blue); }
     .b-hashtag { color: var(--purple); }
     .b-manual { color: var(--gold); }
+    .card.taste-picked {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px var(--gold), 0 8px 24px rgba(234, 179, 8, 0.16);
+    }
+    .taste-studio-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .taste-studio-panel.open { display: block; }
+    .taste-summary-box {
+      background: #101217;
+      border: 1px solid rgba(234, 179, 8, 0.35);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-top: 12px;
+      font-size: 13px;
+    }
+    .taste-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
     .b-score-high { color: var(--green); border-color: rgba(34, 197, 94, 0.45); }
     .b-score-mid { color: var(--gold); border-color: rgba(234, 179, 8, 0.45); }
     .b-score-low { color: var(--muted); }
@@ -430,6 +459,7 @@
       <div class="form-row">
         <input id="newHandle" type="text" placeholder="@handle (public Business/Creator or VIP)" style="flex:1; min-width:200px;" />
         <select id="newRel">
+          <option value="following">Following (Ace Follows)</option>
           <option value="follower">Follower</option>
           <option value="non_follower" selected>Non-Follower Creator</option>
         </select>
@@ -439,18 +469,53 @@
         <input id="newTag" type="text" placeholder="#hashtag (e.g. menswear, workwear, tailoring)" style="flex:1; min-width:200px;" />
         <button onclick="addHashtag()">Add Hashtag</button>
       </div>
+      <div style="border-top:1px solid var(--border); margin:12px 0 10px; padding-top:10px;">
+        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Bulk Import <code>following.json</code> / <code>followers_1.json</code> (Official Instagram Export)</div>
+        <div class="form-row" style="margin-bottom:6px;">
+          <input id="exportFileInput" type="file" accept=".json,application/json" style="flex:1; min-width:200px;" />
+          <select id="importRel">
+            <option value="following" selected>Import as Following</option>
+            <option value="follower">Import as Followers</option>
+            <option value="non_follower">Import as Non-Followers</option>
+          </select>
+          <button id="btnImportFile" class="btn-primary" onclick="importAccountsFile()">Import JSON &amp; Fetch</button>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <input id="pasteHandlesInput" type="text" placeholder="Or paste @handles separated by commas/spaces (e.g. @kapitalglobal, @ourlegacy, @hidden.ny)" style="flex:1; min-width:220px;" />
+          <button onclick="importPastedHandles()">Import Handles</button>
+        </div>
+      </div>
       <div id="hashtagList" class="chips" style="margin-top:8px;"></div>
     </div>
 
     <div class="stories-bar">
       <div class="bar-head">
         <span><strong>Stories &amp; Profiles Quick-Check</strong> — Tap to open directly in Instagram (synced across all devices)</span>
-        <span style="font-size:11px;"><span class="dot dot-follower"></span> Follower &nbsp; <span class="dot dot-non"></span> Non-Follower</span>
+        <span style="font-size:11px;"><span class="dot dot-follower"></span> Follower &nbsp; <span class="dot dot-following"></span> Following &nbsp; <span class="dot dot-non"></span> Non-Follower</span>
       </div>
       <div id="storiesChips" class="chips"></div>
     </div>
 
     <div class="tabs" id="tabsBar"></div>
+
+    <div id="tasteStudioPanel" class="taste-studio-panel">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px;">
+        <div>
+          <div style="font-size:16px; font-weight:700;">🎨 Ace's Visual Taste Studio</div>
+          <div style="font-size:13px; color:var(--muted); margin-top:2px;">
+            Select up to 12 posts below that look cool to Ace. Gemini will inspect their <strong>actual visuals + captions</strong> to craft a new taste rubric and re-grade every discovery channel.
+          </div>
+        </div>
+        <div class="actions">
+          <button onclick="document.getElementById('manageDrawer').classList.add('open'); document.getElementById('exportFileInput').focus();">📥 Import following.json</button>
+          <button id="btnFetchMoreFollowing" onclick="fetchMoreFollowing()">↻ Fetch Next Following Batch</button>
+          <button id="btnSynthesizeTaste" class="btn-primary" onclick="synthesizeTasteAndRegrade()">✨ Build Taste &amp; Re-Grade (<span id="tastePickCount">0</span>)</button>
+          <button class="btn-skip" onclick="clearTastePicks()">Clear</button>
+        </div>
+      </div>
+      <div id="tasteSummaryBox" class="taste-summary-box" style="display:none;"></div>
+      <div id="tasteFilterRow" class="taste-filter-row"></div>
+    </div>
 
     <div id="quickPastePanel" class="drawer" style="margin-bottom:16px;">
       <div style="font-weight:700; margin-bottom:8px;">Quick Paste Any Instagram Post or Reel URL</div>
@@ -473,6 +538,8 @@
     const KEY_STORAGE = 'ace_engage_admin_key';
     let STATE = null;
     let ACTIVE_TAB = 'all';
+    let TASTE_FILTER = 'following_followers';
+    let TASTE_PICKS = new Set();
 
     function getAdminKey() {
       return localStorage.getItem(KEY_STORAGE) || '';
@@ -677,12 +744,147 @@
     async function loadState() {
       try {
         STATE = await apiFetch('/api/state', { method: 'GET' });
+        TASTE_PICKS = new Set(STATE?.settings?.tastePickIds || []);
         showAuthOverlay(false);
         render();
       } catch (e) {
         if (!String(e.message).includes('Unauthorized')) {
           showToast('Error loading state: ' + e.message);
         }
+      }
+    }
+
+    async function importAccountsPayload(relationship, payload) {
+      const btn = document.getElementById('btnImportFile');
+      if (btn) { btn.disabled = true; btn.textContent = 'Importing…'; }
+      try {
+        const data = await apiFetch('/api/import-accounts', {
+          method: 'POST',
+          body: JSON.stringify({ relationship, data: payload, fetchLimit: 12 }),
+        });
+        if (data.state) {
+          STATE = data.state;
+          TASTE_PICKS = new Set(STATE?.settings?.tastePickIds || []);
+        }
+        if (!data.ok) {
+          showToast(data.error || 'Import failed');
+        } else {
+          const rem = data.batchResult?.remainingUnfetched ?? 0;
+          showToast(`Imported ${data.addedAccounts} new (${data.parsedCount} total) · Fetched ${data.batchResult?.totalNewPosts ?? 0} posts${rem > 0 ? ` (${rem} accounts queued for next batch)` : ''}`);
+        }
+        render();
+      } catch (e) {
+        showToast('Import error: ' + e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Import JSON & Fetch'; }
+      }
+    }
+
+    async function importAccountsFile() {
+      const input = document.getElementById('exportFileInput');
+      const file = input?.files?.[0];
+      if (!file) return showToast('Choose your following.json or followers_1.json file first');
+      const rel = document.getElementById('importRel').value;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        await importAccountsPayload(rel, parsed);
+        input.value = '';
+      } catch (e) {
+        showToast('Could not read JSON file: ' + e.message);
+      }
+    }
+
+    async function importPastedHandles() {
+      const input = document.getElementById('pasteHandlesInput');
+      const raw = input.value.trim();
+      if (!raw) return showToast('Paste one or more @handles first');
+      const rel = document.getElementById('importRel').value;
+      await importAccountsPayload(rel, raw);
+      input.value = '';
+    }
+
+    async function toggleTastePick(postId) {
+      if (TASTE_PICKS.has(postId)) {
+        TASTE_PICKS.delete(postId);
+      } else {
+        if (TASTE_PICKS.size >= 12) {
+          showToast('Max 12 reference posts in Taste Studio — deselect one first');
+          return;
+        }
+        TASTE_PICKS.add(postId);
+      }
+      render();
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'save_picks', postIds: [...TASTE_PICKS] }),
+        });
+        if (data.state) STATE = data.state;
+      } catch (e) {
+        showToast('Could not save taste pick: ' + e.message);
+      }
+    }
+
+    async function clearTastePicks() {
+      TASTE_PICKS.clear();
+      render();
+      await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'save_picks', postIds: [] }) });
+      showToast('Cleared Taste Studio selections');
+    }
+
+    async function fetchMoreFollowing() {
+      const btn = document.getElementById('btnFetchMoreFollowing');
+      btn.disabled = true;
+      btn.textContent = '↻ Fetching…';
+      try {
+        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'fetch_more_following' }) });
+        if (data.state) STATE = data.state;
+        const b = data.batchResult || {};
+        showToast(`Fetched ${b.totalNewPosts ?? 0} new posts from ${b.fetchedAccounts ?? 0} followed accounts${b.remainingUnfetched ? ` (${b.remainingUnfetched} remaining)` : ''}`);
+        render();
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '↻ Fetch Next Following Batch';
+      }
+    }
+
+    async function synthesizeTasteAndRegrade() {
+      if (TASTE_PICKS.size === 0) {
+        return showToast('Select at least 1 post below that looks cool to Ace');
+      }
+      const btn = document.getElementById('btnSynthesizeTaste');
+      btn.disabled = true;
+      btn.textContent = '✨ Analyzing Visuals & Re-Grading…';
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'synthesize', postIds: [...TASTE_PICKS], regrade: true }),
+        });
+        if (data.state) {
+          STATE = data.state;
+          TASTE_PICKS = new Set(STATE?.settings?.tastePickIds || []);
+        }
+        showBackupNotice(data.backupNotice || null);
+        if (!data.ok) {
+          showToast(data.synthResult?.error || data.error || 'Could not synthesize taste');
+        } else {
+          const imgs = data.synthResult?.imagesAnalyzed ?? 0;
+          const graded = data.scoreResult?.scored ?? 0;
+          showToast(`✨ Taste built from ${imgs} visuals & ${graded} posts re-graded!`);
+          const critEl = document.getElementById('relevanceCriteriaInput');
+          if (critEl && STATE?.settings?.relevanceCriteria) {
+            critEl.value = STATE.settings.relevanceCriteria;
+          }
+        }
+        render();
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `✨ Build Taste &amp; Re-Grade (<span id="tastePickCount">${TASTE_PICKS.size}</span>)`;
       }
     }
 
@@ -874,7 +1076,7 @@
         storiesEl.innerHTML = '<span style="font-size:12px; color:var(--muted);">No accounts yet — tap <strong>Refresh Feed</strong> to auto-seed from Ace\'s commenters or add handles above.</span>';
       } else {
         storiesEl.innerHTML = STATE.accounts.map(a => {
-          const dotCls = a.relationship === 'follower' ? 'dot-follower' : 'dot-non';
+          const dotCls = a.relationship === 'follower' ? 'dot-follower' : (a.relationship === 'following' ? 'dot-following' : 'dot-non');
           const badge = a.isBusinessCreator === false ? 'personal' : (a.isBusinessCreator === true ? 'auto' : '');
           return `
             <a class="chip" href="https://www.instagram.com/${encodeURIComponent(a.username)}/" target="_blank" rel="noopener" title="${escapeHtml(a.note || a.lastError || '')}">
@@ -891,10 +1093,12 @@
       const done = STATE.posts.filter(p => p.status === 'done');
       const tabs = [
         { id: 'all', label: 'All Pending', count: pending.length },
+        { id: 'following', label: 'Following', count: pending.filter(p => p.sourceType === 'following').length },
         { id: 'follower', label: 'Followers', count: pending.filter(p => p.sourceType === 'follower').length },
         { id: 'non_follower', label: 'Non-Followers', count: pending.filter(p => p.sourceType === 'non_follower').length },
         { id: 'hashtag', label: 'Hashtags', count: pending.filter(p => p.sourceType === 'hashtag').length },
         { id: 'manual', label: 'Quick Paste', count: pending.filter(p => p.sourceType === 'manual').length },
+        { id: 'taste', label: '🎨 Taste Studio', count: TASTE_PICKS.size },
         { id: 'done', label: 'Done Log', count: done.length },
       ];
       document.getElementById('tabsBar').innerHTML = tabs.map(t => `
@@ -904,12 +1108,52 @@
       `).join('');
 
       document.getElementById('quickPastePanel').classList.toggle('open', ACTIVE_TAB === 'manual');
+      document.getElementById('tasteStudioPanel').classList.toggle('open', ACTIVE_TAB === 'taste');
 
-      let list = ACTIVE_TAB === 'done' ? done : pending;
-      if (!['all', 'done'].includes(ACTIVE_TAB)) {
+      if (ACTIVE_TAB === 'taste') {
+        const countEl = document.getElementById('tastePickCount');
+        if (countEl) countEl.textContent = TASTE_PICKS.size;
+        const summaryBox = document.getElementById('tasteSummaryBox');
+        if (STATE.settings?.tasteSummary) {
+          summaryBox.style.display = 'block';
+          summaryBox.innerHTML = `<div style="font-weight:700; color:var(--gold); margin-bottom:4px;">Current Ace Visual Taste DNA (${TASTE_PICKS.size} reference posts)</div><div>${escapeHtml(STATE.settings.tasteSummary)}</div>`;
+        } else {
+          summaryBox.style.display = 'none';
+        }
+        const tasteFilters = [
+          { id: 'following_followers', label: 'Following + Followers' },
+          { id: 'following', label: 'Following Only' },
+          { id: 'follower', label: 'Followers Only' },
+          { id: 'selected', label: `Selected Picks (${TASTE_PICKS.size})` },
+          { id: 'all', label: 'All Posts' },
+        ];
+        document.getElementById('tasteFilterRow').innerHTML = tasteFilters.map(f => `
+          <button class="draft-pill ${TASTE_FILTER === f.id ? 'selected' : ''}" onclick="TASTE_FILTER='${f.id}'; render();">${f.label}</button>
+        `).join('');
+      }
+
+      let list = ACTIVE_TAB === 'done' ? done : (ACTIVE_TAB === 'taste' ? STATE.posts : pending);
+      if (ACTIVE_TAB === 'taste') {
+        if (TASTE_FILTER === 'following_followers') {
+          list = list.filter(p => p.sourceType === 'following' || p.sourceType === 'follower');
+        } else if (TASTE_FILTER === 'following') {
+          list = list.filter(p => p.sourceType === 'following');
+        } else if (TASTE_FILTER === 'follower') {
+          list = list.filter(p => p.sourceType === 'follower');
+        } else if (TASTE_FILTER === 'selected') {
+          list = list.filter(p => TASTE_PICKS.has(p.id));
+        }
+        // Put selected picks first, then newest
+        list = [...list].sort((a, b) => {
+          const pa = TASTE_PICKS.has(a.id) ? 1 : 0;
+          const pb = TASTE_PICKS.has(b.id) ? 1 : 0;
+          if (pa !== pb) return pb - pa;
+          return (b.timestamp || b.fetchedAt || '').localeCompare(a.timestamp || a.fetchedAt || '');
+        });
+      } else if (!['all', 'done'].includes(ACTIVE_TAB)) {
         list = list.filter(p => p.sourceType === ACTIVE_TAB);
       }
-      if (ACTIVE_TAB !== 'done') {
+      if (!['done', 'taste'].includes(ACTIVE_TAB)) {
         list = [...list].sort((a, b) => {
           const ra = typeof a.relevanceScore === 'number' ? a.relevanceScore : -1;
           const rb = typeof b.relevanceScore === 'number' ? b.relevanceScore : -1;
@@ -934,7 +1178,8 @@
         const drafts = p.drafts || [];
         const initialText = p.postedComment || (drafts[0] ? drafts[0].text : '');
         const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
-        const badgeLabel = { follower: 'Follower', non_follower: 'Non-Follower', hashtag: p.sourceRef, manual: 'Quick Paste' }[p.sourceType] || p.sourceType;
+        const badgeLabel = { follower: 'Follower', following: 'Following', non_follower: 'Non-Follower', hashtag: p.sourceRef, manual: 'Quick Paste' }[p.sourceType] || p.sourceType;
+        const isTastePicked = TASTE_PICKS.has(p.id);
         const hasScore = typeof p.relevanceScore === 'number';
         const scoreCls = hasScore ? (p.relevanceScore >= 75 ? 'b-score-high' : (p.relevanceScore >= 45 ? 'b-score-mid' : 'b-score-low')) : 'b-score-low';
 
@@ -955,7 +1200,7 @@
         }
 
         return `
-          <div class="card">
+          <div class="card ${ACTIVE_TAB === 'taste' && isTastePicked ? 'taste-picked' : ''}">
             <div class="card-media ${useEmbedByDefault ? 'is-embed' : ''}">
               ${imgSrc
                 ? `<img src="${escapeHtml(imgSrc)}" alt="Post preview" loading="lazy" onerror='onImgError(this, ${JSON.stringify(p.permalink)})' />
@@ -993,33 +1238,42 @@
               ${mediaFlagHtml}
               <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
 
-              ${drafts.length ? `
-                <div class="draft-pills">
-                  ${drafts.map((d, idx) => `
-                    <button class="draft-pill ${idx === 0 ? 'selected' : ''}" data-draft-group="${escapeHtml(p.id)}"
-                      onclick='selectDraft(${JSON.stringify(p.id)}, ${idx}, ${JSON.stringify(d.text)})'>
-                      ${escapeHtml(angleLabels[d.angle] || d.angle)}
-                    </button>
-                  `).join('')}
-                  ${STATE.config.hasGeminiKey ? `<button class="draft-pill" onclick='draftOne(${JSON.stringify(p.id)})'>↻ Re-draft</button>` : ''}
+              ${ACTIVE_TAB === 'taste' ? `
+                <div class="card-footer" style="margin-top:auto;">
+                  <button class="${isTastePicked ? 'btn-primary' : ''}" style="flex:1; justify-content:center;" onclick='toggleTastePick(${JSON.stringify(p.id)})'>
+                    ${isTastePicked ? '★ Selected for Ace\'s Taste' : '☆ Select for Ace\'s Taste'}
+                  </button>
+                  <a class="btn" href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open ↗</a>
                 </div>
-              ` : (STATE.config.hasGeminiKey && p.status === 'pending'
-                ? `<div><button class="btn-sm" onclick='draftOne(${JSON.stringify(p.id)})'>✨ Draft Ace Options</button></div>`
-                : '')}
+              ` : `
+                ${drafts.length ? `
+                  <div class="draft-pills">
+                    ${drafts.map((d, idx) => `
+                      <button class="draft-pill ${idx === 0 ? 'selected' : ''}" data-draft-group="${escapeHtml(p.id)}"
+                        onclick='selectDraft(${JSON.stringify(p.id)}, ${idx}, ${JSON.stringify(d.text)})'>
+                        ${escapeHtml(angleLabels[d.angle] || d.angle)}
+                      </button>
+                    `).join('')}
+                    ${STATE.config.hasGeminiKey ? `<button class="draft-pill" onclick='draftOne(${JSON.stringify(p.id)})'>↻ Re-draft</button>` : ''}
+                  </div>
+                ` : (STATE.config.hasGeminiKey && p.status === 'pending'
+                  ? `<div><button class="btn-sm" onclick='draftOne(${JSON.stringify(p.id)})'>✨ Draft Ace Options</button></div>`
+                  : '')}
 
-              <textarea id="box-${escapeHtml(p.id)}" class="comment-box" placeholder="Write or edit Ace's comment here...">${escapeHtml(initialText)}</textarea>
+                <textarea id="box-${escapeHtml(p.id)}" class="comment-box" placeholder="Write or edit Ace's comment here...">${escapeHtml(initialText)}</textarea>
 
-              <div class="card-footer">
-                <button class="btn-primary" onclick='copyAndOpen(${JSON.stringify(p.id)}, ${JSON.stringify(p.permalink)})'>
-                  📋 Copy &amp; Open Post ↗
-                </button>
-                ${p.status === 'pending' ? `
-                  <button class="btn-done" onclick='setStatus(${JSON.stringify(p.id)}, "done")'>✓ Done</button>
-                  <button class="btn-skip" onclick='setStatus(${JSON.stringify(p.id)}, "skipped")'>Skip</button>
-                ` : `
-                  <button class="btn-skip" onclick='setStatus(${JSON.stringify(p.id)}, "pending")'>Restore</button>
-                `}
-              </div>
+                <div class="card-footer">
+                  <button class="btn-primary" onclick='copyAndOpen(${JSON.stringify(p.id)}, ${JSON.stringify(p.permalink)})'>
+                    📋 Copy &amp; Open Post ↗
+                  </button>
+                  ${p.status === 'pending' ? `
+                    <button class="btn-done" onclick='setStatus(${JSON.stringify(p.id)}, "done")'>✓ Done</button>
+                    <button class="btn-skip" onclick='setStatus(${JSON.stringify(p.id)}, "skipped")'>Skip</button>
+                  ` : `
+                    <button class="btn-skip" onclick='setStatus(${JSON.stringify(p.id)}, "pending")'>Restore</button>
+                  `}
+                </div>
+              `}
             </div>
           </div>
         `;
