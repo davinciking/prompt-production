@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadConfig } from "../lib/config.js";
 import { fetchMediaPartsForPost, generateWithFallback } from "../lib/gemini.js";
-import { addManualPost, addWatchedAccount, addWatchedHashtag, cleanTag, cleanUsername } from "../lib/instagram.js";
+import {
+  addManualPost,
+  addWatchedAccount,
+  addWatchedHashtag,
+  cleanTag,
+  cleanUsername,
+  parseInstagramExportHandles,
+} from "../lib/instagram.js";
 import { isAuthorized } from "../lib/security.js";
 import { buildDashboardState, MemoryEngageStore } from "../lib/store.js";
 
@@ -137,4 +144,25 @@ test("fetchMediaPartsForPost flags caption_only when a video has no media or thu
   assert.equal(res.mediaMode, "caption_only");
   assert.equal(res.parts.length, 0);
   assert.ok(res.mediaNote.toLowerCase().includes("caption only"));
+});
+
+test("parseInstagramExportHandles supports Meta following.json, followers_1.json, and pasted lists", () => {
+  const followingExport = {
+    relationships_following: [
+      { title: "kapitalglobal", string_list_data: [{ href: "https://www.instagram.com/_u/kapitalglobal" }] },
+      { string_list_data: [{ value: "ourlegacy", href: "https://www.instagram.com/ourlegacy" }] },
+    ],
+  };
+  assert.deepEqual(parseInstagramExportHandles(followingExport), ["kapitalglobal", "ourlegacy"]);
+
+  const followersExport = [
+    { string_list_data: [{ value: "ryokorain" }] },
+    { string_list_data: [{ href: "https://www.instagram.com/_u/deyonteakeem" }] },
+  ];
+  assert.deepEqual(parseInstagramExportHandles(followersExport), ["ryokorain", "deyonteakeem"]);
+
+  assert.deepEqual(
+    parseInstagramExportHandles("@hidden.ny, https://www.instagram.com/auralee_tokyo/\n@bode"),
+    ["hidden.ny", "auralee_tokyo", "bode"]
+  );
 });

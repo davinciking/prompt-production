@@ -469,3 +469,158 @@ export async function scorePostsRelevance(
 
   return { ok: true, scored, criteria, usedBackup, backupNotice };
 }
+
+const ACE_TASTE_SYNTHESIS_SYSTEM_INSTRUCTION = `You are the Creative Director & Taste Architect for Ace (@doctoraceboogie), a 31-year-old streetwear curator, menswear archivist, and sports/culture tastemaker.
+
+You will be given a curated set of Instagram posts (actual images + captions) that the user hand-selected from accounts Ace follows as examples of "what looks cool and authentic to Ace."
+
+Your job is to extract the shared VISUAL and CULTURAL DNA across these reference posts and turn them into a concrete, actionable relevance-grading rubric that another AI will use to score new Instagram posts from 0 to 100.
+
+Analyze what actually appears in the images AND captions:
+- Silhouettes & proportions (e.g. boxy/cropped outerwear, wide/straight leg openings, hem breaks, layering)
+- Fabrics, textures & craft (e.g. heavyweight canvas, raw selvedge denim, distressed leather, suede, technical shells)
+- Footwear & accessories (e.g. restrained silhouettes, heritage runners, loafers, boots, eyewear)
+- Color palette, photography mood & energy
+- Cultural lanes (sports tunnel style, archival menswear, underground labels, sneaker culture, workwear, etc.)
+
+Return ONLY valid JSON with two fields:
+- "visualSummary": 2-3 punchy sentences summarizing the visual taste DNA you observed across the picks.
+- "relevanceCriteria": A concrete, high-signal grading rubric (400-950 characters) stating specifically what Ace wants to comment on (85-100 bullseye traits, 60-84 adjacent traits, and what to penalize/skip).`;
+
+export async function synthesizeTasteFromPicks(
+  store: EngageStore,
+  config: AppConfig,
+  postIds: string[]
+): Promise<{
+  ok: boolean;
+  criteria?: string;
+  visualSummary?: string;
+  imagesAnalyzed: number;
+  totalPicks: number;
+  usedBackup?: boolean;
+  backupNotice?: string | null;
+  error?: string;
+}> {
+  const uniqueIds = [...new Set(postIds.map((id) => String(id).trim()).filter(Boolean))].slice(0, 12);
+  if (uniqueIds.length === 0) {
+    return {
+      ok: false,
+      imagesAnalyzed: 0,
+      totalPicks: 0,
+      error: "Select at least 1 post in Taste Studio before synthesizing criteria.",
+    };
+  }
+  if (!config.geminiApiKey) {
+    return {
+      ok: false,
+      imagesAnalyzed: 0,
+      totalPicks: uniqueIds.length,
+      error: "GEMINI_API_KEY is not set in Vercel environment variables.",
+    };
+  }
+
+  const picks: QueuedPost[] = [];
+  for (const id of uniqueIds) {
+    const p = await store.getPost(id);
+    if (p) picks.push(p);
+  }
+  if (picks.length === 0) {
+    return {
+      ok: false,
+      imagesAnalyzed: 0,
+      totalPicks: 0,
+      error: "Selected posts could not be found in storage.",
+    };
+  }
+
+  const parts: Array<{ text: string } | InlineMediaPart> = [
+    {
+      text: `Analyze these ${picks.length} hand-selected reference posts that define what looks cool to Ace (@doctoraceboogie). Pay close attention to the attached visuals as well as the captions.`,
+    },
+  ];
+
+  let imagesAnalyzed = 0;
+  for (let idx = 0; idx < picks.length; idx++) {
+    const p = picks[idx];
+    const imgUrl =
+      p.thumbnailUrl ||
+      (p.childMediaUrls && p.childMediaUrls[0]) ||
+      (p.mediaType !== "VIDEO" ? p.mediaUrl : "") ||
+      "";
+
+    let imgPart: InlineMediaPart | null = null;
+    if (imgUrl && imagesAnalyzed < 10) {
+      imgPart = await fetchBinaryInlineData(imgUrl, "image/", 1.5 * 1024 * 1024);
+      if (imgPart) imagesAnalyzed += 1;
+    }
+
+    parts.push({
+      text: `\n--- REFERENCE POST #${idx + 1} ---\nAccount: @${p.authorUsername || p.sourceRef}\nType: ${p.mediaType}\nVisual attached: ${imgPart ? "YES" : "NO"}\nCaption: ${(p.caption || "(no caption)").slice(0, 500)}`,
+    });
+    if (imgPart) {
+      parts.push(imgPart);
+    }
+  }
+
+  try {
+    const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+    const { value: response, usedBackup, backupNotice } = await generateWithFallback(
+      config.geminiModel,
+      config.geminiBackupModel,
+      (model) =>
+        ai.models.generateContent({
+          model,
+          contents: [{ role: "user", parts }],
+          config: {
+            systemInstruction: ACE_TASTE_SYNTHESIS_SYSTEM_INSTRUCTION,
+            temperature: 0.4,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                visualSummary: { type: Type.STRING },
+                relevanceCriteria: { type: Type.STRING },
+              },
+              required: ["visualSummary", "relevanceCriteria"],
+            },
+          },
+        })
+    );
+
+    const parsed = JSON.parse(response.text ?? "{}") as {
+      visualSummary?: string;
+      relevanceCriteria?: string;
+    };
+    const visualSummary = String(parsed.visualSummary ?? "").trim();
+    const criteria = String(parsed.relevanceCriteria ?? "").trim().slice(0, 1500);
+    if (!criteria) {
+      throw new Error("Gemini returned an empty criteria rubric.");
+    }
+
+    const now = new Date().toISOString();
+    await store.saveSettings({
+      relevanceCriteria: criteria,
+      updatedAt: now,
+      tastePickIds: uniqueIds,
+      tasteSummary: visualSummary,
+      tasteUpdatedAt: now,
+    });
+
+    return {
+      ok: true,
+      criteria,
+      visualSummary,
+      imagesAnalyzed,
+      totalPicks: picks.length,
+      usedBackup,
+      backupNotice,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      imagesAnalyzed,
+      totalPicks: picks.length,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}

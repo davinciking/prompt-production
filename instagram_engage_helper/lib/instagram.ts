@@ -24,6 +24,63 @@ export function cleanTag(tag: string): string {
   return tag.trim().replace(/^#+/, "").replace(/[^a-zA-Z0-9_]/g, "").toLowerCase();
 }
 
+/**
+ * Parses handles from Meta's official Instagram Accounts Center JSON exports
+ * (following.json, followers_1.json) OR a plain comma/newline list of handles.
+ */
+export function parseInstagramExportHandles(input: unknown): string[] {
+  const out = new Set<string>();
+
+  const extractHandle = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    const urlMatch = trimmed.match(/instagram\.com\/(?:_u\/)?([a-zA-Z0-9._]+)/i);
+    const candidate = urlMatch ? urlMatch[1] : trimmed;
+    const cleaned = cleanUsername(candidate).replace(/[^a-z0-9._]/g, "");
+    if (cleaned && cleaned !== "_u") out.add(cleaned);
+  };
+
+  if (typeof input === "string") {
+    for (const part of input.split(/[\s,;]+/)) {
+      extractHandle(part);
+    }
+    return [...out];
+  }
+
+  let items: unknown[] = [];
+  if (Array.isArray(input)) {
+    items = input;
+  } else if (input && typeof input === "object") {
+    const obj = input as Record<string, unknown>;
+    if (Array.isArray(obj.relationships_following)) items = obj.relationships_following;
+    else if (Array.isArray(obj.relationships_followers)) items = obj.relationships_followers;
+    else if (Array.isArray(obj.handles)) items = obj.handles;
+  }
+
+  for (const entry of items) {
+    if (typeof entry === "string") {
+      extractHandle(entry);
+      continue;
+    }
+    if (!entry || typeof entry !== "object") continue;
+    const rec = entry as Record<string, unknown>;
+    // Meta's newer following.json often puts the username in `title`
+    if (typeof rec.title === "string" && rec.title.trim()) {
+      extractHandle(rec.title);
+      continue;
+    }
+    const sld = Array.isArray(rec.string_list_data) ? rec.string_list_data : [];
+    const first = sld[0] as Record<string, unknown> | undefined;
+    if (first && typeof first.value === "string" && first.value.trim()) {
+      extractHandle(first.value);
+    } else if (first && typeof first.href === "string" && first.href.trim()) {
+      extractHandle(first.href);
+    }
+  }
+
+  return [...out];
+}
+
 async function igGet(
   config: AppConfig,
   path: string,
@@ -372,19 +429,53 @@ export async function addManualPost(
   return id;
 }
 
-export async function fetchAllTargets(store: EngageStore, config: AppConfig) {
-  const seed = await autoseed(store, config);
-  const accounts = await store.listAccounts();
-  const hashtags = (await store.listHashtags()).filter((h) => h.enabled);
+export async function fetchAccountsBatch(
+  store: EngageStore,
+  config: AppConfig,
+  options: { relationship?: Relationship; maxAccounts?: number; perAccount?: number } = {}
+) {
+  const maxAccounts = Math.min(25, Math.max(1, options.maxAccounts ?? 15));
+  const perAccount = Math.min(10, Math.max(1, options.perAccount ?? 4));
+  let accounts = await store.listAccounts();
+  if (options.relationship) {
+    accounts = accounts.filter((a) => a.relationship === options.relationship);
+  }
+  // Skip accounts already known to be personal/private unless never fetched
+  accounts = accounts.filter((a) => a.isBusinessCreator !== false);
+  // Prioritize never-fetched accounts first, then oldest fetched
+  accounts.sort((a, b) => {
+    if (!a.lastFetchedAt && b.lastFetchedAt) return -1;
+    if (a.lastFetchedAt && !b.lastFetchedAt) return 1;
+    return (a.lastFetchedAt ?? "").localeCompare(b.lastFetchedAt ?? "");
+  });
 
-  const accountResults = [];
+  const batch = accounts.slice(0, maxAccounts);
+  const results = [];
   let totalNewPosts = 0;
-
-  for (const acc of accounts) {
-    const res = await fetchAccountPosts(store, config, acc.username, acc.relationship, 5);
-    accountResults.push(res);
+  for (const acc of batch) {
+    const res = await fetchAccountPosts(store, config, acc.username, acc.relationship, perAccount);
+    results.push(res);
     totalNewPosts += res.newPosts;
   }
+  const remainingUnfetched = accounts
+    .slice(batch.length)
+    .filter((a) => !a.lastFetchedAt).length;
+
+  return {
+    fetchedAccounts: results.length,
+    totalNewPosts,
+    remainingUnfetched,
+    results,
+  };
+}
+
+export async function fetchAllTargets(store: EngageStore, config: AppConfig) {
+  const seed = await autoseed(store, config);
+  const hashtags = (await store.listHashtags()).filter((h) => h.enabled);
+
+  // Batch up to 15 accounts per Refresh Feed so large following lists stay within Vercel's 60s limit
+  const accBatch = await fetchAccountsBatch(store, config, { maxAccounts: 15, perAccount: 4 });
+  let totalNewPosts = accBatch.totalNewPosts;
 
   const hashtagResults = [];
   for (const h of hashtags) {
@@ -395,7 +486,8 @@ export async function fetchAllTargets(store: EngageStore, config: AppConfig) {
 
   return {
     autoseed: seed,
-    accounts: accountResults,
+    accounts: accBatch.results,
+    remainingUnfetchedAccounts: accBatch.remainingUnfetched,
     hashtags: hashtagResults,
     totalNewPosts,
   };
