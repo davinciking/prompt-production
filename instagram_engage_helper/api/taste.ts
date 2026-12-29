@@ -32,6 +32,7 @@ export async function POST(request: Request): Promise<Response> {
       answerText?: string;
       selectedChoice?: string;
       selectedPostIds?: string[];
+      selectedImagesByPost?: Record<string, string>;
     };
     const store = createStore(config);
     const action = body.action ?? "synthesize";
@@ -57,6 +58,7 @@ export async function POST(request: Request): Promise<Response> {
         answerText: body.answerText,
         selectedChoice: body.selectedChoice,
         selectedPostIds: body.selectedPostIds,
+        selectedImagesByPost: body.selectedImagesByPost,
       });
       const state = await buildDashboardState(store, config);
       return Response.json(
