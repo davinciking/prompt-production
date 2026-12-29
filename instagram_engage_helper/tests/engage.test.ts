@@ -11,7 +11,7 @@ import {
   parseInstagramExportHandles,
 } from "../lib/instagram.js";
 import { isAuthorized } from "../lib/security.js";
-import { buildDashboardState, MemoryEngageStore } from "../lib/store.js";
+import { buildDashboardState, computePostScores, MemoryEngageStore } from "../lib/store.js";
 
 test("cleanUsername and cleanTag normalize inputs", () => {
   assert.equal(cleanUsername("  @DoctorAceBoogie "), "doctoraceboogie");
@@ -165,4 +165,32 @@ test("parseInstagramExportHandles supports Meta following.json, followers_1.json
     parseInstagramExportHandles("@hidden.ny, https://www.instagram.com/auralee_tokyo/\n@bode"),
     ["hidden.ny", "auralee_tokyo", "bode"]
   );
+});
+
+test("computePostScores calculates uncapped weighted interactionScore and combined totalScore", () => {
+  const res = computePostScores({ likeCount: 300, commentsCount: 20, relevanceScore: 92 });
+  assert.equal(res.likePoints, 300);
+  assert.equal(res.commentPoints, 100);
+  assert.equal(res.interactionScore, 400);
+  assert.equal(res.totalScore, 492);
+});
+
+test("rejected posts are permanently excluded from dashboard state and not re-added", async () => {
+  const store = new MemoryEngageStore();
+  const config = loadConfig();
+  const url = "https://www.instagram.com/p/rejectme123/";
+  const pid = await addManualPost(store, url, "spammer", "Buy crypto");
+
+  const post = (await store.getPost(pid))!;
+  post.status = "rejected";
+  await store.savePost(post);
+
+  // Attempting to re-add the same post should not resurrect it
+  await addManualPost(store, url, "spammer", "Buy crypto");
+
+  const state = await buildDashboardState(store, config);
+  assert.equal(state.posts.length, 0);
+  assert.equal(state.stats.pending, 0);
+  const stored = await store.getPost(pid);
+  assert.equal(stored?.status, "rejected");
 });

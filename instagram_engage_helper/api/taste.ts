@@ -23,7 +23,7 @@ export async function POST(request: Request): Promise<Response> {
     if (action === "score") {
       const result = await scorePostsRelevance(store, config, {
         force: Boolean(body.force),
-        limit: body.limit ? Number(body.limit) : 80,
+        limit: body.limit ? Number(body.limit) : 120,
         postIds: Array.isArray(body.postIds) ? body.postIds.map(String) : undefined,
       });
       const state = await buildDashboardState(store, config);
@@ -64,7 +64,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const shouldRegrade = body.regrade !== false && Boolean(config.geminiApiKey);
     const scoreResult = shouldRegrade
-      ? await scorePostsRelevance(store, config, { force: true, limit: 80 })
+      ? await scorePostsRelevance(store, config, { force: true, limit: 120 })
       : { ok: true, scored: 0, criteria: synthResult.criteria ?? "" };
 
     const usedBackup = Boolean(synthResult.usedBackup || scoreResult.usedBackup);

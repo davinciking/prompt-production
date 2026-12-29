@@ -37,7 +37,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const shouldRegrade = body.regrade !== false && Boolean(config.geminiApiKey);
     const scoreResult = shouldRegrade
-      ? await scorePostsRelevance(store, config, { force: true, limit: 80 })
+      ? await scorePostsRelevance(store, config, { force: true, limit: 120 })
       : { ok: true, scored: 0, criteria: settings.relevanceCriteria };
 
     const state = await buildDashboardState(store, config);
