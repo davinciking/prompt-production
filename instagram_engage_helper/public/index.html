@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Ace Engagement Copilot — Clipboard + Deep-Link Helper</title>
+  <title>Ace Engagement Copilot</title>
   <style>
     :root {
-      --bg: #0c0d10;
-      --panel: #14161b;
-      --panel-2: #1b1e25;
-      --border: #262a34;
+      --bg: #0b0c10;
+      --panel: #13151b;
+      --panel-2: #1a1d25;
+      --border: #252934;
       --text: #f3f4f6;
       --muted: #9ca3af;
       --gold: #eab308;
@@ -19,6 +19,7 @@
       --green: #22c55e;
       --blue: #38bdf8;
       --purple: #c084fc;
+      --red: #f87171;
       --radius: 12px;
     }
     * { box-sizing: border-box; }
@@ -31,21 +32,9 @@
     }
     a { color: var(--gold); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 80px; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 18px 16px 80px; }
 
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
-    }
-    .brand h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
-    .brand .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-
+    /* Shared Buttons & Inputs */
     button, .btn {
       background: var(--panel-2);
       color: var(--text);
@@ -67,21 +56,41 @@
     .btn-primary:hover { background: #facc15; border-color: #facc15; }
     .btn-done { color: var(--green); border-color: rgba(34, 197, 94, 0.35); }
     .btn-done:hover { background: rgba(34, 197, 94, 0.12); }
-    .btn-reject { color: #f87171; border-color: rgba(248, 113, 113, 0.35); }
-    .btn-reject:hover { background: rgba(248, 113, 113, 0.14); border-color: #f87171; }
-    .btn-skip { color: var(--muted); }
+    .btn-reject { color: var(--red); border-color: rgba(248, 113, 113, 0.35); }
+    .btn-reject:hover { background: rgba(248, 113, 113, 0.14); border-color: var(--red); }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .btn-ghost:hover { background: var(--panel-2); color: var(--text); }
     .btn-sm { padding: 5px 10px; font-size: 12px; }
 
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-      margin: 16px 0;
+    input, select, textarea {
+      background: #0f1116;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13px;
+      font-family: inherit;
     }
-    .stat { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
-    .stat .val { font-size: 22px; font-weight: 700; }
-    .stat .lbl { font-size: 12px; color: var(--muted); }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
+    .form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+    .brand .meta-line { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .brand .meta-line strong { color: var(--text); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* Banners & Drawers */
     .banner {
       background: var(--gold-dim);
       border: 1px solid rgba(234, 179, 8, 0.35);
@@ -94,24 +103,36 @@
     }
     .banner.show { display: block; }
 
-    .stories-bar {
+    .drawer {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 12px 14px;
-      margin-bottom: 16px;
+      padding: 14px;
+      margin-bottom: 14px;
+      display: none;
     }
-    .stories-bar .bar-head {
+    .drawer.open { display: block; }
+
+    /* Collapsible Quick-Check */
+    details.quick-check {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+    details.quick-check summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
-      font-size: 12px;
-      color: var(--muted);
+      list-style: none;
     }
-    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    details.quick-check summary::-webkit-details-marker { display: none; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
       display: inline-flex;
       align-items: center;
@@ -119,7 +140,7 @@
       background: var(--panel-2);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 5px 11px;
+      padding: 4px 10px;
       font-size: 12px;
       color: var(--text);
     }
@@ -128,34 +149,13 @@
     .dot-follower { background: var(--green); }
     .dot-following { background: var(--gold); }
     .dot-non { background: var(--blue); }
-    .chip .tag-mini { font-size: 10px; color: var(--muted); }
 
-    .drawer {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
-      margin-bottom: 16px;
-      display: none;
-    }
-    .drawer.open { display: block; }
-    .form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-    input, select, textarea {
-      background: #0f1116;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 11px;
-      font-size: 13px;
-      font-family: inherit;
-    }
-    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
-
+    /* Channel Tabs & Sort */
     .tabs {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
       border-bottom: 1px solid var(--border);
       padding-bottom: 10px;
     }
@@ -178,8 +178,20 @@
       font-size: 11px;
       margin-left: 4px;
     }
+    .sort-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
 
+    /* Post Grid & Cards */
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+    .picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -187,6 +199,14 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
+    }
+    .card.turn-picked {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px var(--blue), 0 8px 24px rgba(56, 189, 248, 0.22);
+    }
+    .card.newly-fetched {
+      border-color: var(--green);
+      box-shadow: 0 0 0 1px var(--green), 0 6px 20px rgba(34, 197, 94, 0.16);
     }
     .card-media {
       height: 220px;
@@ -198,32 +218,10 @@
       overflow: hidden;
       border-bottom: 1px solid var(--border);
     }
-    .card-media.is-embed {
-      height: 410px;
-      background: #fff;
-    }
-    .card-media iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
-      display: block;
-    }
-    .embed-toggle {
-      position: absolute;
-      bottom: 8px;
-      right: 8px;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 9px;
-      border-radius: 6px;
-      background: rgba(12, 13, 16, 0.88);
-      color: var(--text);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      cursor: pointer;
-      z-index: 3;
-    }
-    .embed-toggle:hover { border-color: var(--gold); color: var(--gold); }
+    .picker-grid .card-media { height: 210px; }
+    .card-media.is-embed { height: 410px; background: #fff; }
     .card-media img { width: 100%; height: 100%; object-fit: cover; }
+    .card-media iframe { width: 100%; height: 100%; border: 0; display: block; }
     .card-media .placeholder { color: var(--muted); font-size: 12px; text-align: center; padding: 12px; }
     .badge-row {
       position: absolute;
@@ -234,7 +232,7 @@
     .badge {
       font-size: 11px; font-weight: 700;
       padding: 3px 8px; border-radius: 6px;
-      background: rgba(12, 13, 16, 0.85);
+      background: rgba(12, 13, 16, 0.86);
       border: 1px solid rgba(255, 255, 255, 0.12);
       backdrop-filter: blur(4px);
     }
@@ -243,239 +241,55 @@
     .b-non_follower { color: var(--blue); }
     .b-hashtag { color: var(--purple); }
     .b-manual { color: var(--gold); }
-    .card.taste-picked {
-      border-color: var(--gold);
-      box-shadow: 0 0 0 1px var(--gold), 0 8px 24px rgba(234, 179, 8, 0.16);
+    .b-new { background: rgba(34, 197, 94, 0.92); color: #052e16; border-color: var(--green); }
+    .embed-toggle {
+      position: absolute; bottom: 8px; right: 8px;
+      font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 6px;
+      background: rgba(12, 13, 16, 0.88); color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.18); cursor: pointer; z-index: 3;
     }
-    .card.newly-fetched {
-      border-color: var(--green);
-      box-shadow: 0 0 0 1px var(--green), 0 8px 24px rgba(34, 197, 94, 0.18);
-    }
-    .new-fetched-banner {
-      background: rgba(34, 197, 94, 0.12);
-      border: 1px solid rgba(34, 197, 94, 0.45);
-      color: #86efac;
-      border-radius: var(--radius);
-      padding: 10px 14px;
-      margin-bottom: 14px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      font-size: 13px;
-    }
-    .b-new {
-      background: rgba(34, 197, 94, 0.92);
-      color: #052e16;
-      border-color: var(--green);
-    }
-    .taste-studio-panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 16px;
-      display: none;
-    }
-    .taste-studio-panel.open { display: block; }
-    .taste-summary-box {
-      background: #101217;
-      border: 1px solid rgba(234, 179, 8, 0.35);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-top: 12px;
-      font-size: 13px;
-    }
-    .taste-filter-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 12px;
-      align-items: center;
-    }
-    .interview-card {
-      background: #101218;
-      border: 1px solid rgba(234, 179, 8, 0.4);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-    .interview-card.complete {
-      border-color: rgba(34, 197, 94, 0.55);
-      background: rgba(34, 197, 94, 0.06);
-    }
-    .interview-step {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--gold);
-      margin-bottom: 6px;
-    }
-    .interview-prompt {
-      font-size: 16px;
-      font-weight: 700;
-      margin-bottom: 6px;
-      line-height: 1.35;
-    }
-    .interview-helper {
-      font-size: 13px;
-      color: var(--muted);
-      margin-bottom: 12px;
-    }
-    .ab-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .ab-btn {
-      text-align: left;
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .ab-btn:hover { border-color: var(--gold); }
-    .ab-btn.selected {
-      background: var(--gold-dim);
-      border-color: var(--gold);
-      color: #fef08a;
-    }
-    .learned-pill {
-      font-size: 12px;
-      color: #86efac;
-      background: rgba(34, 197, 94, 0.1);
-      border: 1px solid rgba(34, 197, 94, 0.3);
-      border-radius: 8px;
-      padding: 6px 10px;
-      margin-bottom: 12px;
-    }
-    .card.turn-picked {
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 2px #38bdf8, 0 8px 24px rgba(56, 189, 248, 0.22);
-    }
-    .b-score-high { color: var(--green); border-color: rgba(34, 197, 94, 0.45); }
-    .b-score-mid { color: var(--gold); border-color: rgba(234, 179, 8, 0.45); }
-    .b-score-low { color: var(--muted); }
+    .embed-toggle:hover { border-color: var(--gold); color: var(--gold); }
 
-    .grade-wrap {
-      position: relative;
-      display: inline-block;
-    }
-    .grade-pill {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .grade-pill:hover { filter: brightness(1.15); }
-    .grade-popover {
-      display: none;
-      position: absolute;
-      right: 0;
-      top: calc(100% + 6px);
-      width: 250px;
-      background: #181b22;
-      border: 1px solid #383e4d;
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 12px;
-      color: var(--text);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
-      z-index: 40;
-      line-height: 1.4;
-      text-align: left;
-    }
-    .grade-wrap:hover .grade-popover,
-    .grade-wrap.open .grade-popover {
-      display: block;
-    }
-    .score-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
-    .b-total { color: #fef08a; background: rgba(234, 179, 8, 0.16); border-color: rgba(234, 179, 8, 0.5); }
-    .b-interact { color: #fb923c; border-color: rgba(251, 146, 60, 0.4); }
-    .gp-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 2px 0;
-      font-size: 12px;
-    }
-    .gp-divider {
-      border-top: 1px solid var(--border);
-      margin: 6px 0;
-    }
-    .sort-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .grade-popover .gp-title {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--gold);
-      margin-bottom: 4px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .media-flag {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 5px 8px;
-      border-radius: 7px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      width: fit-content;
-    }
-    .flag-warn {
-      background: rgba(234, 179, 8, 0.13);
-      border: 1px solid rgba(234, 179, 8, 0.42);
-      color: #fde047;
-    }
-    .flag-video {
-      background: rgba(34, 197, 94, 0.1);
-      border: 1px solid rgba(34, 197, 94, 0.3);
-      color: #86efac;
-    }
-    .flag-visual {
-      background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      color: #7dd3fc;
-    }
-
-    .card-body { padding: 13px 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    .card-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; flex: 1; }
     .meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
     .meta .handle { color: var(--text); font-weight: 700; font-size: 14px; }
     .caption {
       font-size: 13px; color: #d1d5db;
-      max-height: 76px; overflow-y: auto;
+      max-height: 70px; overflow-y: auto;
       white-space: pre-wrap; word-break: break-word;
     }
+    .picker-grid .caption { font-size: 12px; max-height: 44px; color: var(--muted); }
+
+    /* Score Popovers */
+    .score-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .grade-wrap { position: relative; display: inline-block; }
+    .grade-pill {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: var(--panel-2); border: 1px solid var(--border);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .b-total { color: #fef08a; background: rgba(234, 179, 8, 0.16); border-color: rgba(234, 179, 8, 0.5); }
+    .b-score-high { color: var(--green); border-color: rgba(34, 197, 94, 0.45); }
+    .b-score-mid { color: var(--gold); border-color: rgba(234, 179, 8, 0.45); }
+    .b-score-low { color: var(--muted); }
+    .b-interact { color: #fb923c; border-color: rgba(251, 146, 60, 0.4); }
+    .grade-popover {
+      display: none; position: absolute; left: 0; top: calc(100% + 6px);
+      width: 250px; background: #181b22; border: 1px solid #383e4d;
+      border-radius: 10px; padding: 10px 12px; font-size: 12px; color: var(--text);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55); z-index: 40; line-height: 1.4;
+    }
+    .grade-wrap:hover .grade-popover, .grade-wrap.open .grade-popover { display: block; }
+    .gp-title { font-size: 11px; font-weight: 700; color: var(--gold); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .gp-row { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; font-size: 12px; }
+    .gp-divider { border-top: 1px solid var(--border); margin: 6px 0; }
+
+    /* Media Flags & Drafts */
+    .media-flag { font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 7px; display: inline-flex; align-items: center; gap: 6px; width: fit-content; }
+    .flag-warn { background: rgba(234, 179, 8, 0.13); border: 1px solid rgba(234, 179, 8, 0.42); color: #fde047; }
+    .flag-video { background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3); color: #86efac; }
+    .flag-visual { background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.28); color: #7dd3fc; }
+
     .draft-pills { display: flex; flex-wrap: wrap; gap: 6px; }
     .draft-pill {
       font-size: 11px; padding: 4px 8px; border-radius: 6px;
@@ -483,20 +297,129 @@
       color: var(--muted); cursor: pointer;
     }
     .draft-pill.selected { background: var(--gold-dim); border-color: var(--gold); color: #fef08a; }
-    textarea.comment-box { width: 100%; min-height: 74px; resize: vertical; font-size: 13px; }
+    textarea.comment-box { width: 100%; min-height: 70px; resize: vertical; font-size: 13px; }
     .card-footer { display: flex; flex-wrap: wrap; gap: 7px; margin-top: auto; padding-top: 4px; }
     .card-footer .btn-primary { flex: 1; justify-content: center; }
 
+    /* Full-Screen Taste Architect Workspace */
+    .architect-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-bottom: 18px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .architect-layout { grid-template-columns: 1fr; }
+    }
+    .arch-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .arch-card.active-q { border-color: rgba(234, 179, 8, 0.45); }
+    .arch-card.complete-q { border-color: rgba(34, 197, 94, 0.55); background: rgba(34, 197, 94, 0.05); }
+    .q-kicker {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--gold); margin-bottom: 6px;
+    }
+    .q-title { font-size: 18px; font-weight: 700; line-height: 1.35; margin-bottom: 6px; }
+    .q-helper { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+
+    .mc-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .mc-opt {
+      text-align: left;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .mc-opt:hover { border-color: var(--gold); }
+    .mc-opt.selected { background: var(--gold-dim); border-color: var(--gold); color: #fef08a; }
+    .mc-letter {
+      width: 22px; height: 22px; border-radius: 6px;
+      background: #0c0d10; border: 1px solid var(--border);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: var(--gold); flex-shrink: 0;
+    }
+
+    .learned-pill {
+      font-size: 12px; color: #86efac;
+      background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: 8px; padding: 7px 10px; margin-bottom: 12px;
+    }
+    .pick-status {
+      font-size: 12px; color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 8px; padding: 8px 11px; margin-bottom: 12px;
+    }
+
+    .rubric-text {
+      background: #0c0d10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12.5px;
+      color: #d1d5db;
+      white-space: pre-wrap;
+      max-height: 220px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+    }
+    .example-thumbs {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      gap: 8px;
+    }
+    .ex-thumb {
+      background: #0c0d10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      text-decoration: none;
+    }
+    .ex-thumb.neg { border-color: rgba(248, 113, 113, 0.5); }
+    .ex-thumb img { width: 100%; height: 78px; object-fit: cover; display: block; }
+    .ex-thumb .ex-lbl {
+      font-size: 10px; color: var(--muted); padding: 4px 5px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ex-thumb.neg .ex-lbl { color: #fca5a5; }
+
+    .new-fetched-banner {
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #86efac;
+      border-radius: var(--radius);
+      padding: 9px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
     .empty {
-      text-align: center; padding: 48px 20px; color: var(--muted);
+      text-align: center; padding: 42px 20px; color: var(--muted);
       background: var(--panel); border: 1px dashed var(--border); border-radius: var(--radius);
     }
 
+    /* Auth & Toast */
     .auth-overlay {
-      position: fixed; inset: 0;
-      background: rgba(8, 9, 12, 0.92);
-      display: none; align-items: center; justify-content: center;
-      padding: 20px; z-index: 100;
+      position: fixed; inset: 0; background: rgba(8, 9, 12, 0.94);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100;
     }
     .auth-overlay.show { display: flex; }
     .auth-box {
@@ -508,13 +431,11 @@
 
     .toast {
       position: fixed; bottom: 20px; right: 20px;
-      background: #181b22; color: var(--text);
-      border: 1px solid var(--gold); border-radius: 10px;
-      padding: 10px 16px; font-size: 13px; font-weight: 600;
+      background: #181b22; color: var(--text); border: 1px solid var(--gold);
+      border-radius: 10px; padding: 10px 16px; font-size: 13px; font-weight: 600;
       box-shadow: 0 10px 30px rgba(0,0,0,0.45);
       opacity: 0; transform: translateY(10px);
-      transition: opacity 0.2s, transform 0.2s;
-      pointer-events: none; z-index: 99;
+      transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 99;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
   </style>
@@ -522,8 +443,8 @@
 <body>
   <div id="authOverlay" class="auth-overlay">
     <div class="auth-box">
-      <h2>🕶️ Unlock Ace Copilot</h2>
-      <p>Enter your <code>ADMIN_API_KEY</code> once on this device. It stays saved in your browser.</p>
+      <h2>🕶️ Unlock Copilot</h2>
+      <p>Enter your <code>ADMIN_API_KEY</code> once on this device.</p>
       <div class="form-row">
         <input id="adminKeyInput" type="password" placeholder="Admin passphrase..." style="width:100%;" onkeydown="if(event.key==='Enter') submitAdminKey()" />
       </div>
@@ -532,158 +453,246 @@
   </div>
 
   <div class="wrap">
-    <header>
-      <div class="brand">
-        <h1>🕶️ Ace Engagement Copilot</h1>
-        <div class="sub">Vercel + Upstash Redis · Unified IG API Discovery · Clipboard + Deep-Link Helper</div>
-      </div>
-      <div class="actions">
-        <button id="btnRefresh" class="btn-primary" onclick="refreshFeed()">↻ Refresh Feed</button>
-        <button id="btnGradeAll" onclick="gradeAll()">🎯 Grade Relevance</button>
-        <button id="btnDraftAll" onclick="draftAll()">✨ Draft AI Comments</button>
-        <button id="btnAceTaste" onclick="toggleTasteMode()">🎨 Ace's Taste</button>
-        <button onclick="toggleDrawer()">+ Watchlist / Hashtags</button>
-        <button id="btnLock" style="display:none;" onclick="logoutKey()" title="Lock this device">🔒</button>
-      </div>
-    </header>
-
-    <div class="stats">
-      <div class="stat"><div class="val" id="statPending">0</div><div class="lbl">Pending in Queue</div></div>
-      <div class="stat"><div class="val" id="statDoneToday">0</div><div class="lbl">Commented Today</div></div>
-      <div class="stat"><div class="val" id="statDoneTotal">0</div><div class="lbl">Total Commented</div></div>
-      <div class="stat"><div class="val" id="statWatched">0</div><div class="lbl">Watched Accounts</div></div>
-    </div>
-
-    <div id="geminiBanner" class="banner">
-      💡 <strong>AI Drafts Optional:</strong> Set <code>GEMINI_API_KEY</code> in your Vercel Project Environment Variables to unlock 1-click Ace-voice comment drafts. You can still write personal comments and use <strong>Copy &amp; Open Post</strong> right now.
-    </div>
-
     <div id="backupNoticeBanner" class="banner" style="display:none; justify-content:space-between; align-items:center; gap:10px;">
       <span id="backupNoticeText"></span>
       <button class="btn-sm" onclick="hideBackupNotice()">Dismiss</button>
     </div>
 
-    <div id="manageDrawer" class="drawer">
-      <div class="form-row">
-        <input id="newHandle" type="text" placeholder="@handle (public Business/Creator or VIP)" style="flex:1; min-width:200px;" />
-        <select id="newRel">
-          <option value="following">Following (Ace Follows)</option>
-          <option value="follower">Follower</option>
-          <option value="non_follower" selected>Non-Follower Creator</option>
-        </select>
-        <button class="btn-primary" onclick="addAccount()">Add Handle</button>
-      </div>
-      <div class="form-row">
-        <input id="newTag" type="text" placeholder="#hashtag (e.g. menswear, workwear, tailoring)" style="flex:1; min-width:200px;" />
-        <button onclick="addHashtag()">Add Hashtag</button>
-      </div>
-      <div style="border-top:1px solid var(--border); margin:12px 0 10px; padding-top:10px;">
-        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Bulk Import <code>following.json</code> / <code>followers_1.json</code> (Official Instagram Export)</div>
-        <div class="form-row" style="margin-bottom:6px;">
-          <input id="exportFileInput" type="file" accept=".json,application/json" style="flex:1; min-width:200px;" />
-          <select id="importRel">
-            <option value="following" selected>Import as Following</option>
-            <option value="follower">Import as Followers</option>
-            <option value="non_follower">Import as Non-Followers</option>
-          </select>
-          <button id="btnImportFile" class="btn-primary" onclick="importAccountsFile()">Import JSON &amp; Fetch</button>
-        </div>
-        <div class="form-row" style="margin-bottom:0;">
-          <input id="pasteHandlesInput" type="text" placeholder="Or paste @handles separated by commas/spaces (e.g. @kapitalglobal, @ourlegacy, @hidden.ny)" style="flex:1; min-width:220px;" />
-          <button onclick="importPastedHandles()">Import Handles</button>
-        </div>
-      </div>
-      <div id="hashtagList" class="chips" style="margin-top:8px;"></div>
-    </div>
-
-    <div class="stories-bar">
-      <div class="bar-head">
-        <span><strong>Stories &amp; Profiles Quick-Check</strong> — Tap to open directly in Instagram (synced across all devices)</span>
-        <span style="font-size:11px;"><span class="dot dot-follower"></span> Follower &nbsp; <span class="dot dot-following"></span> Following &nbsp; <span class="dot dot-non"></span> Non-Follower</span>
-      </div>
-      <div id="storiesChips" class="chips"></div>
-    </div>
-
-    <div class="tabs" id="tabsBar"></div>
-    <div id="sortBar" class="sort-bar" style="display:none;"></div>
-
-    <div id="tasteStudioPanel" class="taste-studio-panel">
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px; padding-bottom:14px; border-bottom:1px solid var(--border); margin-bottom:14px;">
-        <div>
-          <div style="font-size:18px; font-weight:700;">🎨 Ace's Taste — Relevance Rubric Studio</div>
-          <div style="font-size:13px; color:var(--muted); margin-top:2px;">
-            Let the AI Taste Architect guide you one question at a time using posts from accounts Ace follows (for the <strong>Relevance</strong> component of the grade).
+    <!-- ==================== VIEW 1: MAIN ENGAGE QUEUE ==================== -->
+    <div id="mainView">
+      <header class="topbar">
+        <div class="brand">
+          <h1>🕶️ Ace Engagement Copilot</h1>
+          <div class="meta-line">
+            <span>Queue: <strong id="statPending">0</strong></span>
+            <span>Today: <strong id="statDoneToday">0</strong></span>
+            <span>Total Done: <strong id="statDoneTotal">0</strong></span>
+            <span>Accounts: <strong id="statWatched">0</strong></span>
           </div>
-        </div>
-        <button onclick="toggleTasteMode(false)">← Back to Comment Queue</button>
-      </div>
-
-      <div id="interviewContainer"></div>
-
-      <details style="margin-bottom:14px; background:#101217; border:1px solid var(--border); border-radius:10px; padding:10px 12px;">
-        <summary style="cursor:pointer; font-size:13px; font-weight:700; color:var(--muted);">✏️ Manual Relevance Rubric Editor (View / Direct Edit)</summary>
-        <div style="margin-top:10px;">
-          <div class="form-row">
-            <textarea id="relevanceCriteriaInput" rows="3" style="width:100%; resize:vertical;" placeholder="Describe what Ace cares about (e.g. sports tunnel fits, menswear, fit checks, sneakers)..."></textarea>
-          </div>
-          <div class="form-row" style="margin-bottom:0;">
-            <button id="btnSaveCriteria" class="btn-primary" onclick="saveRelevanceCriteria(false)">Save &amp; Re-Grade Queue</button>
-            <button onclick="saveRelevanceCriteria(true)">Reset to Default</button>
-          </div>
-        </div>
-      </details>
-
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding-top:10px; border-top:1px solid var(--border);">
-        <div>
-          <div style="font-size:14px; font-weight:700;">Followed Accounts Post Explorer</div>
-          <div style="font-size:12px; color:var(--muted);">Filter posts by creator, date added, or type to pick visual examples for the AI.</div>
         </div>
         <div class="actions">
-          <button onclick="document.getElementById('manageDrawer').classList.add('open'); document.getElementById('exportFileInput').focus();">📥 Import following.json</button>
-          <button id="btnFetchMoreFollowing" onclick="fetchMoreFollowing()">↻ Fetch Next Following Batch</button>
+          <button id="btnRefresh" class="btn-primary" onclick="refreshFeed()">↻ Refresh</button>
+          <button id="btnGradeAll" onclick="gradeAll()">🎯 Grade</button>
+          <button id="btnDraftAll" onclick="draftAll()">✨ Draft</button>
+          <button id="btnOpenTaste" onclick="enterTasteArchitect()">🎨 Taste Architect</button>
+          <button onclick="toggleSourcesDrawer()">+ Sources</button>
+          <button id="btnLock" class="btn-ghost" style="display:none;" onclick="logoutKey()" title="Lock device">🔒</button>
+        </div>
+      </header>
+
+      <div id="geminiBanner" class="banner">
+        💡 Add <code>GEMINI_API_KEY</code> in Vercel Environment Variables to enable AI relevance grading, Taste Architect, and comment drafts.
+      </div>
+
+      <div id="sourcesDrawer" class="drawer">
+        <div class="form-row">
+          <input id="newHandle" type="text" placeholder="@handle (public Business/Creator or VIP)" style="flex:1; min-width:200px;" />
+          <select id="newRel">
+            <option value="following">Following</option>
+            <option value="follower">Follower</option>
+            <option value="non_follower" selected>Non-Follower</option>
+          </select>
+          <button class="btn-primary" onclick="addAccount()">Add Handle</button>
+        </div>
+        <div class="form-row">
+          <input id="newTag" type="text" placeholder="#hashtag (e.g. menswear, workwear, tailoring)" style="flex:1; min-width:200px;" />
+          <button onclick="addHashtag()">Add Hashtag</button>
+        </div>
+        <div style="border-top:1px solid var(--border); margin:10px 0; padding-top:10px;">
+          <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Bulk Import <code>following.json</code> / <code>followers_1.json</code></div>
+          <div class="form-row" style="margin-bottom:6px;">
+            <input id="exportFileInput" type="file" accept=".json,application/json" style="flex:1; min-width:200px;" />
+            <select id="importRel">
+              <option value="following" selected>Import as Following</option>
+              <option value="follower">Import as Followers</option>
+              <option value="non_follower">Import as Non-Followers</option>
+            </select>
+            <button id="btnImportFile" class="btn-primary" onclick="importAccountsFile('exportFileInput', 'importRel')">Import &amp; Fetch</button>
+          </div>
+          <div class="form-row" style="margin-bottom:0;">
+            <input id="pasteHandlesInput" type="text" placeholder="Or paste @handles separated by commas/spaces..." style="flex:1; min-width:220px;" />
+            <button onclick="importPastedHandles()">Import Handles</button>
+          </div>
+        </div>
+        <div id="hashtagList" class="chips" style="margin-top:8px;"></div>
+      </div>
+
+      <details class="quick-check">
+        <summary>
+          <span>Stories &amp; Profiles Quick-Check (<span id="qcCount">0</span> accounts) — Tap to open directly in Instagram</span>
+          <span style="font-size:11px;">▾ Expand</span>
+        </summary>
+        <div id="storiesChips" class="chips" style="margin-top:10px;"></div>
+      </details>
+
+      <div class="tabs" id="tabsBar"></div>
+      <div id="sortBar" class="sort-bar" style="display:none;"></div>
+
+      <div id="quickPastePanel" class="drawer">
+        <div style="font-weight:700; margin-bottom:8px;">Paste Any Instagram Post or Reel URL</div>
+        <div class="form-row">
+          <input id="manualUrl" type="url" placeholder="https://www.instagram.com/reel/... or /p/..." style="flex:2; min-width:240px;" />
+          <input id="manualAuthor" type="text" placeholder="@handle (optional)" style="flex:1; min-width:140px;" />
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <input id="manualCaption" type="text" placeholder="Optional caption or context..." style="flex:1;" />
+          <button class="btn-primary" onclick="addManualPost()">Add to Queue</button>
         </div>
       </div>
 
-      <div id="tasteSummaryBox" class="taste-summary-box" style="display:none;"></div>
-      <div id="tasteFilterRow" class="taste-filter-row"></div>
+      <div id="feedGrid" class="grid"></div>
     </div>
 
-    <div id="newlyFetchedBanner" class="new-fetched-banner" style="display:none;"></div>
+    <!-- ==================== VIEW 2: DEDICATED FULL-SCREEN TASTE ARCHITECT ==================== -->
+    <div id="tasteArchitectView" style="display:none;">
+      <header class="topbar">
+        <div class="brand">
+          <h1>🎨 Taste Architect</h1>
+          <div class="meta-line">
+            <span>Guided Relevance Rubric Builder · Photo &amp; Carousel Examples Only (No Reels)</span>
+          </div>
+        </div>
+        <div class="actions">
+          <input id="archFileInput" type="file" accept=".json,application/json" style="display:none;" onchange="importAccountsFile('archFileInput', null)" />
+          <button onclick="document.getElementById('archFileInput').click()">📥 Import following.json</button>
+          <button id="btnFetchMoreFollowing" onclick="fetchMoreFollowing()">↻ Fetch Next Following Batch</button>
+          <button class="btn-primary" onclick="exitTasteArchitect()">← Exit to Engage Queue</button>
+        </div>
+      </header>
 
-    <div id="quickPastePanel" class="drawer" style="margin-bottom:16px;">
-      <div style="font-weight:700; margin-bottom:8px;">Quick Paste Any Instagram Post or Reel URL</div>
-      <div class="form-row">
-        <input id="manualUrl" type="url" placeholder="https://www.instagram.com/reel/... or /p/..." style="flex:2; min-width:240px;" />
-        <input id="manualAuthor" type="text" placeholder="@handle (optional)" style="flex:1; min-width:140px;" />
+      <div class="architect-layout">
+        <div id="interviewQuestionPane"></div>
+        <div id="liveRubricPane"></div>
       </div>
-      <div class="form-row">
-        <input id="manualCaption" type="text" placeholder="Optional caption or context for Ace's comment..." style="flex:1;" />
-        <button class="btn-primary" onclick="addManualPost()">Add to Queue</button>
+
+      <div id="pickerSection">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+          <div>
+            <strong style="font-size:14px;">Example Post Picker (Photos &amp; Carousels Only)</strong>
+            <div style="font-size:12px; color:var(--muted);">Filter accounts you follow by creator or date added. You can pick the same post across multiple questions.</div>
+          </div>
+          <div id="tasteFilterRow" class="chips" style="align-items:center;"></div>
+        </div>
+        <div id="newlyFetchedBanner" class="new-fetched-banner" style="display:none;"></div>
+        <div id="pickerGrid" class="picker-grid"></div>
       </div>
     </div>
-
-    <div id="feedGrid" class="grid"></div>
   </div>
 
   <div id="toast" class="toast"></div>
 
   <script>
     const KEY_STORAGE = 'ace_engage_admin_key';
+    const LIKE_WEIGHT = 1;
+    const COMMENT_WEIGHT = 5;
+
     let STATE = null;
     let ACTIVE_TAB = 'all';
     let TASTE_MODE = false;
-    let SORT_BY = 'total'; // total | relevance | interaction
-    let TASTE_FILTER = 'following'; // following | following_followers | follower | newly_fetched | all
+    let SORT_BY = 'total';
+    let TASTE_FILTER = 'following';
     let TASTE_CREATOR = 'all';
-    let TASTE_MEDIA = 'all'; // all | IMAGE | CAROUSEL_ALBUM | VIDEO
-    let TASTE_SORT = 'date_added'; // date_added | post_date | interactions
-    let TASTE_PICKS = new Set();
+    let TASTE_SORT = 'date_added';
     let TURN_PICKS = new Set();
     let TURN_CHOICE = '';
     let NEWLY_FETCHED_IDS = new Set();
 
-    const LIKE_WEIGHT = 1;
-    const COMMENT_WEIGHT = 5;
+    function getAdminKey() { return localStorage.getItem(KEY_STORAGE) || ''; }
+    function showAuthOverlay(show) {
+      document.getElementById('authOverlay').classList.toggle('show', show);
+      if (show) setTimeout(() => document.getElementById('adminKeyInput').focus(), 50);
+    }
+    async function submitAdminKey() {
+      const val = document.getElementById('adminKeyInput').value.trim();
+      if (!val) return;
+      localStorage.setItem(KEY_STORAGE, val);
+      document.getElementById('adminKeyInput').value = '';
+      await loadState();
+    }
+    function logoutKey() { localStorage.removeItem(KEY_STORAGE); showAuthOverlay(true); }
+
+    async function apiFetch(path, options = {}) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+      const key = getAdminKey();
+      if (key) headers['x-admin-key'] = key;
+      const res = await fetch(path, Object.assign({}, options, { headers }));
+      if (res.status === 401) { showAuthOverlay(true); throw new Error('Unauthorized — enter ADMIN_API_KEY'); }
+      return res.json();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 3800);
+    }
+    function showBackupNotice(notice) {
+      const el = document.getElementById('backupNoticeBanner');
+      if (!notice) { el.style.display = 'none'; return; }
+      document.getElementById('backupNoticeText').textContent = '⚡ ' + notice;
+      el.style.display = 'flex';
+    }
+    function hideBackupNotice() { document.getElementById('backupNoticeBanner').style.display = 'none'; }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function timeAgo(iso) {
+      if (!iso) return '';
+      const t = new Date(iso).getTime();
+      if (isNaN(t)) return '';
+      const mins = Math.max(0, Math.floor((Date.now() - t) / 60000));
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 48) return `${hrs}h ago`;
+      return `${Math.floor(hrs / 24)}d ago`;
+    }
+    function proxyImgUrl(rawUrl) { return rawUrl ? '/api/image?url=' + encodeURIComponent(rawUrl) : ''; }
+    function igEmbedUrl(permalink) {
+      if (!permalink) return '';
+      const m = String(permalink).match(/instagram\.com\/(p|reel|tv)\/([^/?#]+)/i);
+      return m ? `https://www.instagram.com/${m[1].toLowerCase()}/${m[2]}/embed/` : '';
+    }
+    function mountEmbed(container, permalink) {
+      const embed = igEmbedUrl(permalink);
+      if (!embed) return false;
+      container.classList.add('is-embed');
+      container.innerHTML = `<iframe src="${escapeHtml(embed)}" loading="lazy" allowtransparency="true" allowfullscreen="true" scrolling="no" title="Instagram post embed"></iframe>`;
+      return true;
+    }
+    function switchToEmbed(btn, permalink) {
+      const box = btn.closest('.card-media');
+      if (box) mountEmbed(box, permalink);
+    }
+    function onImgError(imgEl, permalink, allowEmbed = true) {
+      const box = imgEl.closest('.card-media');
+      if (allowEmbed && box && mountEmbed(box, permalink)) return;
+      imgEl.style.display = 'none';
+      const fb = imgEl.nextElementSibling;
+      if (fb && fb.classList.contains('placeholder')) fb.style.display = 'block';
+    }
+    function toggleGradePopover(btn, ev) {
+      ev.stopPropagation();
+      const wrap = btn.closest('.grade-wrap');
+      const wasOpen = wrap.classList.contains('open');
+      document.querySelectorAll('.grade-wrap.open').forEach(el => el.classList.remove('open'));
+      if (!wasOpen) wrap.classList.add('open');
+    }
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.grade-wrap.open').forEach(el => el.classList.remove('open'));
+    });
+
+    async function copyText(text) {
+      if (!text) return false;
+      try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) {}
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
 
     function getPostScores(p) {
       const likes = typeof p.likeCount === 'number' && p.likeCount > 0 ? Math.floor(p.likeCount) : 0;
@@ -697,564 +706,77 @@
       return { likes, comments, likePoints, commentPoints, interactionScore, relPct, intPct, totalScore };
     }
 
-    function getAdminKey() {
-      return localStorage.getItem(KEY_STORAGE) || '';
-    }
-
-    function showAuthOverlay(show) {
-      document.getElementById('authOverlay').classList.toggle('show', show);
-      if (show) setTimeout(() => document.getElementById('adminKeyInput').focus(), 50);
-    }
-
-    async function submitAdminKey() {
-      const val = document.getElementById('adminKeyInput').value.trim();
-      if (!val) return;
-      localStorage.setItem(KEY_STORAGE, val);
-      document.getElementById('adminKeyInput').value = '';
-      await loadState();
-    }
-
-    function logoutKey() {
-      localStorage.removeItem(KEY_STORAGE);
-      showAuthOverlay(true);
-    }
-
-    async function apiFetch(path, options = {}) {
-      const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
-      const key = getAdminKey();
-      if (key) headers['x-admin-key'] = key;
-      const res = await fetch(path, Object.assign({}, options, { headers }));
-      if (res.status === 401) {
-        showAuthOverlay(true);
-        throw new Error('Unauthorized — enter ADMIN_API_KEY');
-      }
-      return res.json();
-    }
-
-    function igEmbedUrl(permalink) {
-      if (!permalink) return '';
-      const m = String(permalink).match(/instagram\.com\/(p|reel|tv)\/([^/?#]+)/i);
-      if (!m) return '';
-      return `https://www.instagram.com/${m[1].toLowerCase()}/${m[2]}/embed/`;
-    }
-
-    function mountEmbed(container, permalink) {
-      const embed = igEmbedUrl(permalink);
-      if (!embed) return false;
-      container.classList.add('is-embed');
-      container.innerHTML = `<iframe src="${escapeHtml(embed)}" loading="lazy" allowtransparency="true" allowfullscreen="true" scrolling="no" title="Instagram post embed"></iframe>`;
-      return true;
-    }
-
-    function switchToEmbed(btn, permalink) {
-      const mediaBox = btn.closest('.card-media');
-      if (mediaBox) mountEmbed(mediaBox, permalink);
-    }
-
-    function onImgError(imgEl, permalink) {
-      const mediaBox = imgEl.closest('.card-media');
-      if (mediaBox && mountEmbed(mediaBox, permalink)) return;
-      imgEl.style.display = 'none';
-      const fallback = imgEl.nextElementSibling;
-      if (fallback && fallback.classList.contains('placeholder')) {
-        fallback.style.display = 'block';
-      }
-    }
-
-    function proxyImgUrl(rawUrl) {
-      if (!rawUrl) return '';
-      return '/api/image?url=' + encodeURIComponent(rawUrl);
-    }
-    function toggleGradePopover(btn, ev) {
-      ev.stopPropagation();
-      const wrap = btn.closest('.grade-wrap');
-      const wasOpen = wrap.classList.contains('open');
-      document.querySelectorAll('.grade-wrap.open').forEach(el => el.classList.remove('open'));
-      if (!wasOpen) wrap.classList.add('open');
-    }
-
-    document.addEventListener('click', () => {
-      document.querySelectorAll('.grade-wrap.open').forEach(el => el.classList.remove('open'));
-    });
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.add('show');
-      clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.remove('show'), 3800);
-    }
-
-    function showBackupNotice(notice) {
-      const el = document.getElementById('backupNoticeBanner');
-      if (!notice) {
-        el.style.display = 'none';
-        return;
-      }
-      document.getElementById('backupNoticeText').textContent = '⚡ ' + notice;
-      el.style.display = 'flex';
-    }
-
-    function hideBackupNotice() {
-      document.getElementById('backupNoticeBanner').style.display = 'none';
-    }
-
-    function escapeHtml(s) {
-      return String(s || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function timeAgo(iso) {
-      if (!iso) return '';
-      const t = new Date(iso).getTime();
-      if (isNaN(t)) return '';
-      const mins = Math.max(0, Math.floor((Date.now() - t) / 60000));
-      if (mins < 60) return `${mins}m ago`;
-      const hrs = Math.floor(mins / 60);
-      if (hrs < 48) return `${hrs}h ago`;
-      return `${Math.floor(hrs / 24)}d ago`;
-    }
-
-    async function copyText(text) {
-      if (!text) return false;
-      try {
-        if (navigator.clipboard && window.isSecureContext) {
-          await navigator.clipboard.writeText(text);
-          return true;
-        }
-      } catch (e) {}
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.focus();
-      ta.select();
-      let ok = false;
-      try { ok = document.execCommand('copy'); } catch (e) {}
-      document.body.removeChild(ta);
-      return ok;
-    }
-
-    function toggleDrawer() {
-      document.getElementById('manageDrawer').classList.toggle('open');
-    }
-
-    function toggleTasteMode(forceVal = null) {
-      TASTE_MODE = forceVal !== null ? Boolean(forceVal) : !TASTE_MODE;
-      if (TASTE_MODE && STATE?.settings?.relevanceCriteria) {
-        document.getElementById('relevanceCriteriaInput').value = STATE.settings.relevanceCriteria;
-      }
-      render();
-    }
-
-    function clearNewlyFetchedHighlight() {
-      NEWLY_FETCHED_IDS.clear();
-      render();
-    }
-
-    function toggleTurnPick(postId, maxPicks = 3) {
-      if (TURN_PICKS.has(postId)) {
-        TURN_PICKS.delete(postId);
-      } else {
-        if (TURN_PICKS.size >= maxPicks) {
-          showToast(`Select up to ${maxPicks} example posts for this question — deselect one first`);
-          return;
-        }
-        TURN_PICKS.add(postId);
-      }
-      render();
-    }
-
-    function selectTurnChoice(choice) {
-      TURN_CHOICE = TURN_CHOICE === choice ? '' : choice;
-      render();
-    }
-
-    async function startGuidedInterview() {
-      const btn = document.getElementById('btnStartInterview');
-      if (btn) { btn.disabled = true; btn.textContent = '✨ Starting AI Interview…'; }
-      try {
-        const data = await apiFetch('/api/taste', {
-          method: 'POST',
-          body: JSON.stringify({ action: 'interview_start' }),
-        });
-        if (data.state) STATE = data.state;
-        TURN_PICKS.clear();
-        TURN_CHOICE = '';
-        showBackupNotice(data.backupNotice || null);
-        if (!data.ok) showToast(data.error || 'Could not start interview');
-        else showToast('Guided Taste Interview started — Question 1 ready!');
-        render();
-      } catch (e) {
-        showToast(e.message);
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '✨ Start Guided Taste Builder'; }
-      }
-    }
-
-    async function submitInterviewAnswer() {
-      const iv = STATE?.settings?.tasteInterview;
-      const q = iv?.currentQuestion;
-      if (!q) return;
-      const noteEl = document.getElementById('interviewAnswerNote');
-      const answerText = noteEl ? noteEl.value.trim() : '';
-
-      if (q.type === 'ab_choice' && !TURN_CHOICE && !answerText) {
-        return showToast('Pick A, B, Both, Neither, or type a note first');
-      }
-      if (q.type === 'select_posts' && TURN_PICKS.size === 0 && !answerText) {
-        return showToast(`Pick ${q.minPicks || 1}–${q.maxPicks || 3} example posts below (or type a note)`);
-      }
-      if (q.type === 'open' && !answerText) {
-        return showToast('Type your answer first');
-      }
-
-      const btn = document.getElementById('btnSubmitInterview');
-      if (btn) { btn.disabled = true; btn.textContent = '✨ Analyzing & Preparing Next Question…'; }
-      try {
-        const data = await apiFetch('/api/taste', {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'interview_answer',
-            answerText,
-            selectedChoice: TURN_CHOICE,
-            selectedPostIds: [...TURN_PICKS],
-          }),
-        });
-        if (data.state) STATE = data.state;
-        TURN_PICKS.clear();
-        TURN_CHOICE = '';
-        showBackupNotice(data.backupNotice || null);
-        if (!data.ok) {
-          showToast(data.error || 'Could not process answer');
-        } else if (data.interview?.status === 'complete') {
-          showToast('✓ AI finished building Ace\'s optimal Relevance Rubric!');
-        } else {
-          const imgs = data.imagesAnalyzed || 0;
-          showToast(`Rubric updated${imgs ? ` (analyzed ${imgs} visual${imgs === 1 ? '' : 's'})` : ''} — Next question ready!`);
-        }
-        render();
-      } catch (e) {
-        showToast(e.message);
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Submit & Next Question →'; }
-      }
-    }
-
-    async function applyInterviewRubric() {
-      const btn = document.getElementById('btnApplyInterview');
-      if (btn) { btn.disabled = true; btn.textContent = '✨ Applying Rubric & Re-Grading Queue…'; }
-      try {
-        const data = await apiFetch('/api/taste', {
-          method: 'POST',
-          body: JSON.stringify({ action: 'interview_apply', regrade: true }),
-        });
-        if (data.state) {
-          STATE = data.state;
-          TASTE_PICKS = new Set(STATE?.settings?.tastePickIds || []);
-        }
-        showBackupNotice(data.backupNotice || null);
-        if (!data.ok) {
-          showToast(data.error || 'Failed to apply rubric');
-        } else {
-          const n = data.scoreResult?.scored ?? 0;
-          showToast(`✓ Applied new Relevance Rubric & re-graded ${n} posts!`);
-          const critEl = document.getElementById('relevanceCriteriaInput');
-          if (critEl && STATE?.settings?.relevanceCriteria) {
-            critEl.value = STATE.settings.relevanceCriteria;
-          }
-        }
-        render();
-      } catch (e) {
-        showToast(e.message);
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '✓ Apply Rubric & Re-Grade All Pending Posts'; }
-      }
-    }
-
-    async function resetGuidedInterview() {
-      const data = await apiFetch('/api/taste', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'interview_reset' }),
-      });
-      if (data.state) STATE = data.state;
-      TURN_PICKS.clear();
-      TURN_CHOICE = '';
-      showToast('Taste Interview reset');
-      render();
-    }
-
-    async function gradeAll(forceParam = null) {
-      const btn = document.getElementById('btnGradeAll');
-      // If all pending posts already have a score, force re-grade everything instead of grading 0 posts
-      const hasUnscored = (STATE?.posts || []).some(p => p.status === 'pending' && typeof p.relevanceScore !== 'number');
-      const force = forceParam !== null ? forceParam : !hasUnscored;
-      btn.disabled = true;
-      btn.textContent = force ? '🎯 Re-Grading All…' : '🎯 Grading New…';
-      try {
-        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'score', force, limit: 120 }) });
-        if (data.state) STATE = data.state;
-        showBackupNotice(data.result?.backupNotice || null);
-        if (data.result?.error) showToast(data.result.error);
-        else showToast(`${force ? 'Re-graded' : 'Graded'} ${data.result?.scored ?? 0} post${data.result?.scored === 1 ? '' : 's'} by relevance${data.result?.usedBackup ? ' (backup model used)' : ''}`);
-        render();
-      } catch (e) {
-        showToast(e.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '🎯 Grade Relevance';
-      }
-    }
-
-    async function saveRelevanceCriteria(resetDefault = false) {
-      const btn = document.getElementById('btnSaveCriteria');
-      const criteria = document.getElementById('relevanceCriteriaInput').value.trim();
-      btn.disabled = true;
-      btn.textContent = 'Saving & Re-Grading…';
-      try {
-        const data = await apiFetch('/api/settings', {
-          method: 'POST',
-          body: JSON.stringify({ relevanceCriteria: criteria, resetDefault, regrade: true }),
-        });
-        if (data.state) STATE = data.state;
-        if (STATE?.settings?.relevanceCriteria) {
-          document.getElementById('relevanceCriteriaInput').value = STATE.settings.relevanceCriteria;
-        }
-        const n = data.scoreResult?.scored ?? 0;
-        showBackupNotice(data.scoreResult?.backupNotice || null);
-        if (data.scoreResult?.error) showToast('Saved criteria (grading error: ' + data.scoreResult.error + ')');
-        else showToast(`Saved! Re-graded ${n} post${n === 1 ? '' : 's'}${data.scoreResult?.usedBackup ? ' (backup model used)' : ''}`);
-        render();
-      } catch (e) {
-        showToast(e.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Save & Re-Grade Queue';
-      }
-    }
+    function toggleSourcesDrawer() { document.getElementById('sourcesDrawer').classList.toggle('open'); }
+    function enterTasteArchitect() { TASTE_MODE = true; window.scrollTo({ top: 0, behavior: 'instant' }); render(); }
+    function exitTasteArchitect() { TASTE_MODE = false; window.scrollTo({ top: 0, behavior: 'instant' }); render(); }
+    function clearNewlyFetchedHighlight() { NEWLY_FETCHED_IDS.clear(); render(); }
 
     async function loadState() {
       try {
         STATE = await apiFetch('/api/state', { method: 'GET' });
-        TASTE_PICKS = new Set(STATE?.settings?.tastePickIds || []);
         showAuthOverlay(false);
         render();
       } catch (e) {
-        if (!String(e.message).includes('Unauthorized')) {
-          showToast('Error loading state: ' + e.message);
-        }
+        if (!String(e.message).includes('Unauthorized')) showToast('Error: ' + e.message);
       }
     }
 
-    async function importAccountsPayload(relationship, payload) {
-      const btn = document.getElementById('btnImportFile');
-      if (btn) { btn.disabled = true; btn.textContent = 'Importing…'; }
-      try {
-        const data = await apiFetch('/api/accounts', {
-          method: 'POST',
-          body: JSON.stringify({ action: 'import', relationship, data: payload, fetchLimit: 12 }),
-        });
-        if (data.state) {
-          STATE = data.state;
-          TASTE_PICKS = new Set(STATE?.settings?.tastePickIds || []);
-        }
-        if (!data.ok) {
-          showToast(data.error || 'Import failed');
-        } else {
-          const rem = data.batchResult?.remainingUnfetched ?? 0;
-          const newIds = data.batchResult?.newPostIds || [];
-          if (newIds.length > 0) {
-            NEWLY_FETCHED_IDS = new Set(newIds);
-            if (TASTE_MODE && TASTE_FILTER === 'selected') TASTE_FILTER = 'following_followers';
-          }
-          showToast(`Imported ${data.addedAccounts} new (${data.parsedCount} total) · Fetched ${data.batchResult?.totalNewPosts ?? 0} posts${rem > 0 ? ` (${rem} accounts queued for next batch)` : ''}`);
-        }
-        render();
-        if ((data.batchResult?.newPostIds || []).length > 0 && TASTE_MODE) {
-          setTimeout(() => document.getElementById('newlyFetchedBanner')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
-        }
-      } catch (e) {
-        showToast('Import error: ' + e.message);
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Import JSON & Fetch'; }
-      }
-    }
-
-    async function importAccountsFile() {
-      const input = document.getElementById('exportFileInput');
-      const file = input?.files?.[0];
-      if (!file) return showToast('Choose your following.json or followers_1.json file first');
-      const rel = document.getElementById('importRel').value;
-      try {
-        const text = await file.text();
-        const parsed = JSON.parse(text);
-        await importAccountsPayload(rel, parsed);
-        input.value = '';
-      } catch (e) {
-        showToast('Could not read JSON file: ' + e.message);
-      }
-    }
-
-    async function importPastedHandles() {
-      const input = document.getElementById('pasteHandlesInput');
-      const raw = input.value.trim();
-      if (!raw) return showToast('Paste one or more @handles first');
-      const rel = document.getElementById('importRel').value;
-      await importAccountsPayload(rel, raw);
-      input.value = '';
-    }
-
-    async function toggleTastePick(postId) {
-      if (TASTE_PICKS.has(postId)) {
-        TASTE_PICKS.delete(postId);
-      } else {
-        if (TASTE_PICKS.size >= 12) {
-          showToast('Max 12 reference posts in Taste Studio — deselect one first');
-          return;
-        }
-        TASTE_PICKS.add(postId);
-      }
-      render();
-      try {
-        const data = await apiFetch('/api/taste', {
-          method: 'POST',
-          body: JSON.stringify({ action: 'save_picks', postIds: [...TASTE_PICKS] }),
-        });
-        if (data.state) STATE = data.state;
-      } catch (e) {
-        showToast('Could not save taste pick: ' + e.message);
-      }
-    }
-
-    async function clearTastePicks() {
-      TASTE_PICKS.clear();
-      render();
-      await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'save_picks', postIds: [] }) });
-      showToast('Cleared Taste Studio selections');
-    }
-
-    async function fetchMoreFollowing() {
-      const btn = document.getElementById('btnFetchMoreFollowing');
-      btn.disabled = true;
-      btn.textContent = '↻ Fetching…';
-      try {
-        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'fetch_more_following' }) });
-        if (data.state) STATE = data.state;
-        const b = data.batchResult || {};
-        const newIds = b.newPostIds || [];
-        if (newIds.length > 0) {
-          NEWLY_FETCHED_IDS = new Set(newIds);
-          if (TASTE_FILTER === 'selected' || TASTE_FILTER === 'follower') TASTE_FILTER = 'following_followers';
-        }
-        showToast(`Fetched ${b.totalNewPosts ?? 0} new posts from ${b.fetchedAccounts ?? 0} followed accounts${b.remainingUnfetched ? ` (${b.remainingUnfetched} remaining)` : ''}`);
-        render();
-        if (newIds.length > 0) {
-          setTimeout(() => document.getElementById('newlyFetchedBanner')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
-        }
-      } catch (e) {
-        showToast(e.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '↻ Fetch Next Following Batch';
-      }
-    }
-
-    async function synthesizeTasteAndRegrade() {
-      if (TASTE_PICKS.size === 0) {
-        return showToast('Select at least 1 post below that looks cool to Ace');
-      }
-      const btn = document.getElementById('btnSynthesizeTaste');
-      btn.disabled = true;
-      btn.textContent = '✨ Analyzing Visuals & Re-Grading…';
-      try {
-        const data = await apiFetch('/api/taste', {
-          method: 'POST',
-          body: JSON.stringify({ action: 'synthesize', postIds: [...TASTE_PICKS], regrade: true }),
-        });
-        if (data.state) {
-          STATE = data.state;
-          TASTE_PICKS = new Set(STATE?.settings?.tastePickIds || []);
-        }
-        showBackupNotice(data.backupNotice || null);
-        if (!data.ok) {
-          showToast(data.synthResult?.error || data.error || 'Could not synthesize taste');
-        } else {
-          const imgs = data.synthResult?.imagesAnalyzed ?? 0;
-          const graded = data.scoreResult?.scored ?? 0;
-          showToast(`✨ Taste built from ${imgs} visuals & ${graded} posts re-graded!`);
-          const critEl = document.getElementById('relevanceCriteriaInput');
-          if (critEl && STATE?.settings?.relevanceCriteria) {
-            critEl.value = STATE.settings.relevanceCriteria;
-          }
-        }
-        render();
-      } catch (e) {
-        showToast(e.message);
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = `✨ Build Taste &amp; Re-Grade (<span id="tastePickCount">${TASTE_PICKS.size}</span>)`;
-      }
-    }
-
+    /* ==================== MAIN QUEUE ACTIONS ==================== */
     async function refreshFeed() {
       const btn = document.getElementById('btnRefresh');
-      btn.disabled = true;
-      btn.textContent = '↻ Fetching…';
+      btn.disabled = true; btn.textContent = '↻ Fetching…';
       try {
         const data = await apiFetch('/api/fetch', { method: 'POST', body: '{}' });
         if (data.state) STATE = data.state;
         showBackupNotice(data.scoreResult?.backupNotice || null);
         const added = data.summary?.totalNewPosts ?? 0;
-        showToast(`Feed synced — ${added} new post${added === 1 ? '' : 's'} found${data.scoreResult?.usedBackup ? ' (graded with backup model)' : ''}`);
+        showToast(`Synced — ${added} new post${added === 1 ? '' : 's'} found`);
         render();
-      } catch (e) {
-        showToast('Fetch error: ' + e.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '↻ Refresh Feed';
-      }
+      } catch (e) { showToast(e.message); }
+      finally { btn.disabled = false; btn.textContent = '↻ Refresh'; }
+    }
+
+    async function gradeAll(forceParam = null) {
+      const btn = document.getElementById('btnGradeAll');
+      const hasUnscored = (STATE?.posts || []).some(p => p.status === 'pending' && typeof p.relevanceScore !== 'number');
+      const force = forceParam !== null ? forceParam : !hasUnscored;
+      btn.disabled = true; btn.textContent = force ? '🎯 Re-Grading…' : '🎯 Grading…';
+      try {
+        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'score', force, limit: 120 }) });
+        if (data.state) STATE = data.state;
+        showBackupNotice(data.result?.backupNotice || null);
+        if (data.result?.error) showToast(data.result.error);
+        else showToast(`${force ? 'Re-graded' : 'Graded'} ${data.result?.scored ?? 0} posts`);
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { btn.disabled = false; btn.textContent = '🎯 Grade'; }
     }
 
     async function draftAll() {
       const btn = document.getElementById('btnDraftAll');
-      btn.disabled = true;
-      btn.textContent = '✨ Drafting…';
+      btn.disabled = true; btn.textContent = '✨ Drafting…';
       try {
         const data = await apiFetch('/api/draft', { method: 'POST', body: JSON.stringify({ limit: 8 }) });
         if (data.state) STATE = data.state;
         showBackupNotice(data.result?.backupNotice || null);
         if (data.result?.error) showToast(data.result.error);
-        else showToast(`Drafted Ace comments for ${data.result?.drafted ?? 0} posts${data.result?.usedBackup ? ' (backup model used)' : ''}`);
+        else showToast(`Drafted comments for ${data.result?.drafted ?? 0} posts`);
         render();
-      } catch (e) {
-        showToast(e.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '✨ Draft AI Comments';
-      }
+      } catch (e) { showToast(e.message); }
+      finally { btn.disabled = false; btn.textContent = '✨ Draft'; }
     }
 
     async function draftOne(postId) {
-      showToast('Drafting Ace options…');
+      showToast('Drafting options…');
       try {
         const data = await apiFetch('/api/draft', { method: 'POST', body: JSON.stringify({ postId }) });
         if (data.state) STATE = data.state;
         showBackupNotice(data.result?.backupNotice || null);
         if (data.result?.error) showToast(data.result.error);
-        else if (data.result?.mediaMode === 'caption_only') {
-          showToast('⚠️ Drafted from caption only — AI could not see this media');
-        } else {
-          const modeHint = data.result?.mediaMode === 'video' ? ' (watched video)' : (data.result?.mediaMode === 'multi_image' ? ' (viewed slides)' : '');
-          showToast(`Updated Ace drafts${modeHint}${data.result?.usedBackup ? ' · backup model' : ''}`);
-        }
+        else if (data.result?.mediaMode === 'caption_only') showToast('⚠️ Drafted from caption only — AI could not see media');
+        else showToast('Updated drafts');
         render();
-      } catch (e) {
-        showToast(e.message);
-      }
+      } catch (e) { showToast(e.message); }
     }
 
     async function addAccount() {
@@ -1263,27 +785,17 @@
       if (!handle) return;
       showToast(`Adding @${handle.replace(/^@/, '')}…`);
       try {
-        const data = await apiFetch('/api/accounts', {
-          method: 'POST',
-          body: JSON.stringify({ username: handle, relationship }),
-        });
+        const data = await apiFetch('/api/accounts', { method: 'POST', body: JSON.stringify({ username: handle, relationship }) });
         if (data.state) STATE = data.state;
         document.getElementById('newHandle').value = '';
-        if (data.fetch?.isBusinessCreator) {
-          showToast(`Added @${data.fetch.username} (${data.fetch.newPosts} new posts)`);
-        } else {
-          showToast(`Added @${handle.replace(/^@/, '')} to Quick-Check bar (personal/private account)`);
-        }
+        showToast(data.fetch?.isBusinessCreator ? `Added @${data.fetch.username} (${data.fetch.newPosts} posts)` : `Added @${handle.replace(/^@/, '')} to Quick-Check`);
         render();
-      } catch (e) {
-        showToast(e.message);
-      }
+      } catch (e) { showToast(e.message); }
     }
 
     async function removeAccount(username, ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (!confirm(`Remove @${username} from watchlist?`)) return;
+      ev.preventDefault(); ev.stopPropagation();
+      if (!confirm(`Remove @${username}?`)) return;
       const data = await apiFetch('/api/accounts?username=' + encodeURIComponent(username), { method: 'DELETE' });
       if (data.state) STATE = data.state;
       render();
@@ -1297,11 +809,9 @@
         const data = await apiFetch('/api/hashtags', { method: 'POST', body: JSON.stringify({ tag }) });
         if (data.state) STATE = data.state;
         document.getElementById('newTag').value = '';
-        showToast(`#${tag.replace(/^#/, '')} added (${data.fetch?.newPosts ?? 0} new posts)`);
+        showToast(`Added #${tag.replace(/^#/, '')} (${data.fetch?.newPosts ?? 0} posts)`);
         render();
-      } catch (e) {
-        showToast(e.message);
-      }
+      } catch (e) { showToast(e.message); }
     }
 
     async function removeHashtag(tag) {
@@ -1310,25 +820,62 @@
       render();
     }
 
+    async function importAccountsPayload(relationship, payload) {
+      showToast('Importing accounts & fetching posts…');
+      try {
+        const data = await apiFetch('/api/accounts', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'import', relationship, data: payload, fetchLimit: 12 }),
+        });
+        if (data.state) STATE = data.state;
+        if (!data.ok) showToast(data.error || 'Import failed');
+        else {
+          const newIds = data.batchResult?.newPostIds || [];
+          if (newIds.length > 0) NEWLY_FETCHED_IDS = new Set(newIds);
+          const rem = data.batchResult?.remainingUnfetched ?? 0;
+          showToast(`Imported ${data.addedAccounts} new (${data.parsedCount} total) · Fetched ${data.batchResult?.totalNewPosts ?? 0} posts${rem ? ` (${rem} remaining)` : ''}`);
+        }
+        render();
+        if (TASTE_MODE && (data.batchResult?.newPostIds || []).length > 0) {
+          setTimeout(() => document.getElementById('newlyFetchedBanner')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+        }
+      } catch (e) { showToast('Import error: ' + e.message); }
+    }
+
+    async function importAccountsFile(inputId, relSelectId) {
+      const input = document.getElementById(inputId);
+      const file = input?.files?.[0];
+      if (!file) return showToast('Select a JSON file first');
+      const rel = relSelectId ? document.getElementById(relSelectId).value : 'following';
+      try {
+        const parsed = JSON.parse(await file.text());
+        await importAccountsPayload(rel, parsed);
+        input.value = '';
+      } catch (e) { showToast('Invalid JSON file: ' + e.message); }
+    }
+
+    async function importPastedHandles() {
+      const input = document.getElementById('pasteHandlesInput');
+      const raw = input.value.trim();
+      if (!raw) return showToast('Paste @handles first');
+      await importAccountsPayload(document.getElementById('importRel').value, raw);
+      input.value = '';
+    }
+
     async function addManualPost() {
       const permalink = document.getElementById('manualUrl').value.trim();
       const authorUsername = document.getElementById('manualAuthor').value.trim();
       const caption = document.getElementById('manualCaption').value.trim();
       if (!permalink) return showToast('Paste an Instagram URL first');
       try {
-        const data = await apiFetch('/api/post-status', {
-          method: 'POST',
-          body: JSON.stringify({ action: 'manual', permalink, authorUsername, caption }),
-        });
+        const data = await apiFetch('/api/post-status', { method: 'POST', body: JSON.stringify({ action: 'manual', permalink, authorUsername, caption }) });
         if (data.state) STATE = data.state;
         document.getElementById('manualUrl').value = '';
         document.getElementById('manualAuthor').value = '';
         document.getElementById('manualCaption').value = '';
-        showToast('Post added to synced queue');
+        showToast('Added to queue');
         render();
-      } catch (e) {
-        showToast(e.message);
-      }
+      } catch (e) { showToast(e.message); }
     }
 
     async function copyAndOpen(postId, permalink) {
@@ -1336,9 +883,7 @@
       const text = ta ? ta.value.trim() : '';
       if (text) {
         const ok = await copyText(text);
-        showToast(ok ? 'Copied comment! Opening Instagram…' : 'Opening Instagram (select & copy manually)');
-      } else {
-        showToast('Opening Instagram post…');
+        showToast(ok ? 'Copied comment! Opening Instagram…' : 'Opening Instagram…');
       }
       window.open(permalink, '_blank', 'noopener');
     }
@@ -1346,43 +891,164 @@
     async function setStatus(postId, status) {
       const ta = document.getElementById('box-' + postId);
       const postedComment = ta ? ta.value.trim() : '';
-      const data = await apiFetch('/api/post-status', {
-        method: 'POST',
-        body: JSON.stringify({ postId, status, postedComment }),
-      });
+      const data = await apiFetch('/api/post-status', { method: 'POST', body: JSON.stringify({ postId, status, postedComment }) });
       if (data.state) STATE = data.state;
-      if (status === 'rejected') {
-        TASTE_PICKS.delete(postId);
-        NEWLY_FETCHED_IDS.delete(postId);
-      }
-      const msg = status === 'done'
-        ? 'Marked Done ✓ (synced)'
-        : (status === 'rejected' ? 'Post permanently rejected ✕' : (status === 'skipped' ? 'Skipped' : 'Restored'));
-      showToast(msg);
+      if (status === 'rejected') { TURN_PICKS.delete(postId); NEWLY_FETCHED_IDS.delete(postId); }
+      showToast(status === 'done' ? 'Marked Done ✓' : (status === 'rejected' ? 'Permanently rejected ✕' : 'Restored'));
       render();
     }
 
     function selectDraft(postId, idx, text) {
       const ta = document.getElementById('box-' + postId);
       if (ta) ta.value = text;
-      document.querySelectorAll(`[data-draft-group="${postId}"]`).forEach((el, i) => {
-        el.classList.toggle('selected', i === idx);
-      });
+      document.querySelectorAll(`[data-draft-group="${postId}"]`).forEach((el, i) => el.classList.toggle('selected', i === idx));
     }
 
+    /* ==================== TASTE ARCHITECT ACTIONS ==================== */
+    function toggleTurnPick(postId, maxPicks = 5) {
+      if (TURN_PICKS.has(postId)) {
+        TURN_PICKS.delete(postId);
+      } else {
+        if (TURN_PICKS.size >= maxPicks) {
+          showToast(`Select up to ${maxPicks} photo/carousel posts for this question`);
+          return;
+        }
+        TURN_PICKS.add(postId);
+      }
+      render();
+    }
+
+    function selectTurnChoice(optText) {
+      TURN_CHOICE = TURN_CHOICE === optText ? '' : optText;
+      render();
+    }
+
+    async function fetchMoreFollowing() {
+      const btn = document.getElementById('btnFetchMoreFollowing');
+      btn.disabled = true; btn.textContent = '↻ Fetching…';
+      try {
+        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'fetch_more_following' }) });
+        if (data.state) STATE = data.state;
+        const b = data.batchResult || {};
+        if ((b.newPostIds || []).length > 0) {
+          NEWLY_FETCHED_IDS = new Set(b.newPostIds);
+          if (TASTE_FILTER === 'follower') TASTE_FILTER = 'following';
+        }
+        showToast(`Fetched ${b.totalNewPosts ?? 0} new posts from ${b.fetchedAccounts ?? 0} followed accounts`);
+        render();
+        if ((b.newPostIds || []).length > 0) {
+          setTimeout(() => document.getElementById('newlyFetchedBanner')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+        }
+      } catch (e) { showToast(e.message); }
+      finally { btn.disabled = false; btn.textContent = '↻ Fetch Next Following Batch'; }
+    }
+
+    async function startGuidedInterview() {
+      const btn = document.getElementById('btnStartInterview');
+      if (btn) { btn.disabled = true; btn.textContent = 'Starting…'; }
+      try {
+        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'interview_start' }) });
+        if (data.state) STATE = data.state;
+        TURN_PICKS.clear(); TURN_CHOICE = '';
+        showBackupNotice(data.backupNotice || null);
+        if (!data.ok) showToast(data.error || 'Could not start');
+        else showToast('Taste Architect started — Question 1 ready!');
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '✨ Start Taste Architect'; } }
+    }
+
+    async function submitInterviewAnswer() {
+      const q = STATE?.settings?.tasteInterview?.currentQuestion;
+      if (!q) return;
+      const noteEl = document.getElementById('interviewAnswerNote');
+      const answerText = noteEl ? noteEl.value.trim() : '';
+
+      if (q.type === 'multiple_choice' && !TURN_CHOICE && !answerText) {
+        return showToast('Choose one of the options or type a note first');
+      }
+      if (q.type === 'select_posts' && TURN_PICKS.size === 0 && !answerText) {
+        return showToast(`Pick ${q.minPicks || 1}–${q.maxPicks || 5} photo/carousel posts below`);
+      }
+      if (q.type === 'open' && !answerText) return showToast('Enter your answer first');
+
+      const btn = document.getElementById('btnSubmitInterview');
+      if (btn) { btn.disabled = true; btn.textContent = 'Analyzing & Updating Rubric…'; }
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'interview_answer',
+            answerText,
+            selectedChoice: TURN_CHOICE,
+            selectedPostIds: [...TURN_PICKS],
+          }),
+        });
+        if (data.state) STATE = data.state;
+        TURN_PICKS.clear(); TURN_CHOICE = '';
+        showBackupNotice(data.backupNotice || null);
+        if (!data.ok) showToast(data.error || 'Error updating rubric');
+        else if (data.interview?.status === 'complete') showToast('✓ Relevance Rubric is complete and ready to apply!');
+        else showToast(`Rubric updated${data.imagesAnalyzed ? ` (${data.imagesAnalyzed} visuals analyzed)` : ''} — Next question ready`);
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = 'Submit & Next →'; } }
+    }
+
+    async function applyInterviewRubric() {
+      const btn = document.getElementById('btnApplyInterview');
+      if (btn) { btn.disabled = true; btn.textContent = 'Applying & Re-Grading Queue…'; }
+      try {
+        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'interview_apply', regrade: true }) });
+        if (data.state) STATE = data.state;
+        showBackupNotice(data.backupNotice || null);
+        if (!data.ok) showToast(data.error || 'Failed to apply');
+        else showToast(`✓ Applied new Relevance Rubric & re-graded ${data.scoreResult?.scored ?? 0} posts!`);
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '✓ Apply Rubric & Re-Grade Queue'; } }
+    }
+
+    async function resetGuidedInterview() {
+      const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'interview_reset' }) });
+      if (data.state) STATE = data.state;
+      TURN_PICKS.clear(); TURN_CHOICE = '';
+      showToast('Taste Architect reset');
+      render();
+    }
+
+    async function saveManualCriteria() {
+      const val = document.getElementById('manualRubricInput').value.trim();
+      if (!val) return;
+      showToast('Saving rubric & re-grading queue…');
+      const data = await apiFetch('/api/settings', { method: 'POST', body: JSON.stringify({ relevanceCriteria: val, regrade: true }) });
+      if (data.state) STATE = data.state;
+      showBackupNotice(data.scoreResult?.backupNotice || null);
+      showToast(`Saved & re-graded ${data.scoreResult?.scored ?? 0} posts`);
+      render();
+    }
+
+    /* ==================== RENDERING ==================== */
     function render() {
       if (!STATE) return;
+      document.getElementById('mainView').style.display = TASTE_MODE ? 'none' : 'block';
+      document.getElementById('tasteArchitectView').style.display = TASTE_MODE ? 'block' : 'none';
+      if (TASTE_MODE) renderTasteArchitect();
+      else renderMainQueue();
+    }
+
+    function renderMainQueue() {
       document.getElementById('statPending').textContent = STATE.stats.pending;
       document.getElementById('statDoneToday').textContent = STATE.stats.doneToday;
       document.getElementById('statDoneTotal').textContent = STATE.stats.doneTotal;
       document.getElementById('statWatched').textContent = STATE.accounts.length;
-
+      document.getElementById('qcCount').textContent = STATE.accounts.length;
       document.getElementById('geminiBanner').classList.toggle('show', !STATE.config.hasGeminiKey);
       document.getElementById('btnLock').style.display = STATE.config.authRequired ? 'inline-flex' : 'none';
-      const critEl = document.getElementById('relevanceCriteriaInput');
-      if (critEl && !critEl.value && STATE.settings?.relevanceCriteria) {
-        critEl.value = STATE.settings.relevanceCriteria;
-      }
+
+      const ivStatus = STATE.settings?.tasteInterview?.status;
+      document.getElementById('btnOpenTaste').textContent =
+        ivStatus === 'in_progress' ? '🎨 Taste Architect (Resume)' : '🎨 Taste Architect';
 
       document.getElementById('hashtagList').innerHTML = STATE.hashtags.map(h => `
         <span class="chip">#${escapeHtml(h.tag)}
@@ -1390,251 +1056,52 @@
         </span>
       `).join('');
 
-      const storiesEl = document.getElementById('storiesChips');
-      if (!STATE.accounts.length) {
-        storiesEl.innerHTML = '<span style="font-size:12px; color:var(--muted);">No accounts yet — tap <strong>Refresh Feed</strong> to auto-seed from Ace\'s commenters or add handles above.</span>';
-      } else {
-        storiesEl.innerHTML = STATE.accounts.map(a => {
-          const dotCls = a.relationship === 'follower' ? 'dot-follower' : (a.relationship === 'following' ? 'dot-following' : 'dot-non');
-          const badge = a.isBusinessCreator === false ? 'personal' : (a.isBusinessCreator === true ? 'auto' : '');
-          return `
-            <a class="chip" href="https://www.instagram.com/${encodeURIComponent(a.username)}/" target="_blank" rel="noopener" title="${escapeHtml(a.note || a.lastError || '')}">
-              <span class="dot ${dotCls}"></span>
-              @${escapeHtml(a.username)}
-              ${badge ? `<span class="tag-mini">${badge}</span>` : ''}
+      document.getElementById('storiesChips').innerHTML = STATE.accounts.length
+        ? STATE.accounts.map(a => {
+            const dotCls = a.relationship === 'follower' ? 'dot-follower' : (a.relationship === 'following' ? 'dot-following' : 'dot-non');
+            return `<a class="chip" href="https://www.instagram.com/${encodeURIComponent(a.username)}/" target="_blank" rel="noopener">
+              <span class="dot ${dotCls}"></span>@${escapeHtml(a.username)}
               <span onclick="removeAccount('${escapeHtml(a.username)}', event)" style="color:var(--muted); padding-left:3px;">×</span>
-            </a>
-          `;
-        }).join('');
-      }
-
-      const btnTaste = document.getElementById('btnAceTaste');
-      if (btnTaste) {
-        const ivStatus = STATE.settings?.tasteInterview?.status;
-        btnTaste.classList.toggle('btn-primary', TASTE_MODE);
-        btnTaste.textContent = TASTE_MODE
-          ? '← Back to Queue'
-          : (ivStatus === 'in_progress' ? '🎨 Ace\'s Taste (Resume)' : '🎨 Ace\'s Taste');
-      }
+            </a>`;
+          }).join('')
+        : '<span style="font-size:12px; color:var(--muted);">No accounts yet — click + Sources or Refresh.</span>';
 
       const pending = STATE.posts.filter(p => p.status === 'pending');
       const done = STATE.posts.filter(p => p.status === 'done');
       const tabs = [
-        { id: 'all', label: 'All Pending', count: pending.length },
+        { id: 'all', label: 'All', count: pending.length },
         { id: 'following', label: 'Following', count: pending.filter(p => p.sourceType === 'following').length },
         { id: 'follower', label: 'Followers', count: pending.filter(p => p.sourceType === 'follower').length },
         { id: 'non_follower', label: 'Non-Followers', count: pending.filter(p => p.sourceType === 'non_follower').length },
         { id: 'hashtag', label: 'Hashtags', count: pending.filter(p => p.sourceType === 'hashtag').length },
         { id: 'manual', label: 'Quick Paste', count: pending.filter(p => p.sourceType === 'manual').length },
-        { id: 'done', label: 'Done Log', count: done.length },
+        { id: 'done', label: 'Done', count: done.length },
       ];
-      const tabsBar = document.getElementById('tabsBar');
-      tabsBar.style.display = TASTE_MODE ? 'none' : 'flex';
-      tabsBar.innerHTML = tabs.map(t => `
+      document.getElementById('tabsBar').innerHTML = tabs.map(t => `
         <button class="tab ${ACTIVE_TAB === t.id ? 'active' : ''}" onclick="ACTIVE_TAB='${t.id}'; render();">
           ${t.label}<span class="count-pill">${t.count}</span>
         </button>
       `).join('');
 
-      document.getElementById('quickPastePanel').classList.toggle('open', !TASTE_MODE && ACTIVE_TAB === 'manual');
-      document.getElementById('tasteStudioPanel').classList.toggle('open', TASTE_MODE);
+      document.getElementById('quickPastePanel').classList.toggle('open', ACTIVE_TAB === 'manual');
 
-      const iv = STATE.settings?.tasteInterview || null;
-      const activeQuestion = TASTE_MODE && iv && iv.status === 'in_progress' ? iv.currentQuestion : null;
-
-      if (TASTE_MODE) {
-        const ivBox = document.getElementById('interviewContainer');
-        if (!iv || iv.status === 'idle') {
-          ivBox.innerHTML = `
-            <div class="interview-card">
-              <div class="interview-step">Guided AI Taste Architect</div>
-              <div class="interview-prompt">Build Ace's Relevance Grading Rubric Step-by-Step</div>
-              <div class="interview-helper">
-                The AI will ask you <strong>one focused question at a time</strong> — mixing A-vs-B priority tradeoffs and asking you to pick 1–3 visual examples from accounts Ace follows — until the Relevance rubric is dialed in.
-              </div>
-              <div class="actions">
-                <button id="btnStartInterview" class="btn-primary" onclick="startGuidedInterview()">✨ Start Guided Taste Builder</button>
-              </div>
-            </div>
-          `;
-        } else if (iv.status === 'in_progress' && activeQuestion) {
-          const q = activeQuestion;
-          const isSelectQ = q.type === 'select_posts';
-          const isAbQ = q.type === 'ab_choice';
-          ivBox.innerHTML = `
-            <div class="interview-card">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-                <div class="interview-step" style="margin:0;">Question ${q.stepNumber} · ${isSelectQ ? (q.pickIntent === 'negative' ? 'Pick Low-Score / Skip Examples' : 'Pick Visual Examples from Following') : (isAbQ ? 'A vs. B Priority Tradeoff' : 'Nuance Check')}</div>
-                <div style="display:flex; gap:6px;">
-                  ${iv.turns.length >= 1 ? `<button class="btn-sm btn-done" onclick="applyInterviewRubric()">Finish Early &amp; Apply</button>` : ''}
-                  <button class="btn-sm btn-skip" onclick="resetGuidedInterview()">Restart</button>
-                </div>
-              </div>
-              ${iv.lastLearnedNote && iv.turns.length > 0 ? `<div class="learned-pill">✓ <strong>Rubric updated:</strong> ${escapeHtml(iv.lastLearnedNote)}</div>` : ''}
-              <div class="interview-prompt">${escapeHtml(q.prompt)}</div>
-              ${q.helperText ? `<div class="interview-helper">${escapeHtml(q.helperText)}</div>` : ''}
-
-              ${isAbQ ? `
-                <div class="ab-grid">
-                  <button type="button" class="ab-btn ${TURN_CHOICE === 'A' ? 'selected' : ''}" onclick="selectTurnChoice('A')">
-                    <span style="font-size:11px; color:var(--gold);">OPTION A</span>
-                    <span>${escapeHtml(q.optionA || 'Option A')}</span>
-                  </button>
-                  <button type="button" class="ab-btn ${TURN_CHOICE === 'B' ? 'selected' : ''}" onclick="selectTurnChoice('B')">
-                    <span style="font-size:11px; color:var(--gold);">OPTION B</span>
-                    <span>${escapeHtml(q.optionB || 'Option B')}</span>
-                  </button>
-                </div>
-                <div class="chips" style="margin-bottom:10px;">
-                  <button type="button" class="draft-pill ${TURN_CHOICE === 'BOTH' ? 'selected' : ''}" onclick="selectTurnChoice('BOTH')">Both Equally</button>
-                  <button type="button" class="draft-pill ${TURN_CHOICE === 'NEITHER' ? 'selected' : ''}" onclick="selectTurnChoice('NEITHER')">Neither / Low Priority</button>
-                </div>
-              ` : ''}
-
-              ${isSelectQ ? `
-                <div class="learned-pill" style="background:rgba(56,189,248,0.1); border-color:rgba(56,189,248,0.35); color:#7dd3fc;">
-                  🖼️ Pick <strong>${q.minPicks || 1}–${q.maxPicks || 3} example posts</strong> from the Followed Accounts grid below (<strong>${TURN_PICKS.size}</strong> selected for this question).
-                </div>
-              ` : ''}
-
-              <div class="form-row" style="margin-bottom:10px;">
-                <input id="interviewAnswerNote" type="text" style="flex:1; min-width:220px;" placeholder="${q.type === 'open' ? 'Type your answer...' : 'Optional extra note or nuance for Ace...'}" onkeydown="if(event.key==='Enter') submitInterviewAnswer()" />
-                <button id="btnSubmitInterview" class="btn-primary" onclick="submitInterviewAnswer()">Submit &amp; Next Question →</button>
-              </div>
-
-              <details style="font-size:12px; color:var(--muted);">
-                <summary style="cursor:pointer;">View Live Evolving Relevance Rubric (${iv.turns.length} answered)</summary>
-                <div style="margin-top:8px; padding:10px; background:#0c0d10; border:1px solid var(--border); border-radius:8px; color:#d1d5db; white-space:pre-wrap;">${escapeHtml(iv.draftRubric)}</div>
-              </details>
-            </div>
-          `;
-        } else if (iv.status === 'complete') {
-          ivBox.innerHTML = `
-            <div class="interview-card complete">
-              <div class="interview-step" style="color:var(--green);">✓ Optimal Relevance Rubric Ready (${iv.turns.length} Questions Completed)</div>
-              <div class="interview-prompt">${escapeHtml(iv.completionMessage || 'Ace\'s Relevance Grading Rubric is optimal and ready to grade your queue!')}</div>
-              ${iv.draftSummary ? `<div class="interview-helper" style="color:#d1d5db;">${escapeHtml(iv.draftSummary)}</div>` : ''}
-              <div style="padding:10px 12px; background:#0c0d10; border:1px solid var(--border); border-radius:8px; font-size:12px; color:#d1d5db; white-space:pre-wrap; margin-bottom:12px;">${escapeHtml(iv.draftRubric)}</div>
-              <div class="actions">
-                <button id="btnApplyInterview" class="btn-primary" onclick="applyInterviewRubric()">✓ Apply Rubric &amp; Re-Grade All Pending Posts</button>
-                <button onclick="startGuidedInterview()">Start Fresh Interview</button>
-              </div>
-            </div>
-          `;
-        }
-
-        const summaryBox = document.getElementById('tasteSummaryBox');
-        if (STATE.settings?.tasteSummary && (!iv || iv.status === 'idle')) {
-          summaryBox.style.display = 'block';
-          summaryBox.innerHTML = `<div style="font-weight:700; color:var(--gold); margin-bottom:4px;">Active Ace Visual Taste DNA</div><div>${escapeHtml(STATE.settings.tasteSummary)}</div>`;
-        } else {
-          summaryBox.style.display = 'none';
-        }
-
-        const creators = [...new Set(
-          STATE.posts
-            .filter(p => p.authorUsername && (TASTE_FILTER === 'all' || p.sourceType === 'following' || p.sourceType === 'follower'))
-            .map(p => p.authorUsername)
-        )].sort();
-
-        if (TASTE_CREATOR !== 'all' && !creators.includes(TASTE_CREATOR)) {
-          TASTE_CREATOR = 'all';
-        }
-
-        const sourceFilters = [
-          { id: 'following', label: 'Following Only' },
-          { id: 'following_followers', label: 'Following + Followers' },
-          { id: 'follower', label: 'Followers Only' },
-          { id: 'newly_fetched', label: `Newly Fetched (${NEWLY_FETCHED_IDS.size})` },
-          { id: 'all', label: 'All Posts' },
-        ];
-
-        document.getElementById('tasteFilterRow').innerHTML = `
-          ${sourceFilters.map(f => `<button class="draft-pill ${TASTE_FILTER === f.id ? 'selected' : ''}" onclick="TASTE_FILTER='${f.id}'; render();">${f.label}</button>`).join('')}
-          <select onchange="TASTE_CREATOR=this.value; render();" style="padding:5px 9px; font-size:12px;">
-            <option value="all">Creator: All (${creators.length})</option>
-            ${creators.map(c => `<option value="${escapeHtml(c)}" ${TASTE_CREATOR === c ? 'selected' : ''}>@${escapeHtml(c)}</option>`).join('')}
-          </select>
-          <select onchange="TASTE_MEDIA=this.value; render();" style="padding:5px 9px; font-size:12px;">
-            <option value="all" ${TASTE_MEDIA === 'all' ? 'selected' : ''}>Media: All</option>
-            <option value="IMAGE" ${TASTE_MEDIA === 'IMAGE' ? 'selected' : ''}>Photos</option>
-            <option value="CAROUSEL_ALBUM" ${TASTE_MEDIA === 'CAROUSEL_ALBUM' ? 'selected' : ''}>Carousels</option>
-            <option value="VIDEO" ${TASTE_MEDIA === 'VIDEO' ? 'selected' : ''}>Reels / Videos</option>
-          </select>
-          <select onchange="TASTE_SORT=this.value; render();" style="padding:5px 9px; font-size:12px;">
-            <option value="date_added" ${TASTE_SORT === 'date_added' ? 'selected' : ''}>Sort: Date Added (Newest)</option>
-            <option value="post_date" ${TASTE_SORT === 'post_date' ? 'selected' : ''}>Sort: Post Date</option>
-            <option value="interactions" ${TASTE_SORT === 'interactions' ? 'selected' : ''}>Sort: Interactions</option>
-          </select>
-        `;
-      }
-
-      let list = TASTE_MODE ? STATE.posts : (ACTIVE_TAB === 'done' ? done : pending);
-      if (TASTE_MODE) {
-        if (TASTE_FILTER === 'following') {
-          list = list.filter(p => p.sourceType === 'following');
-        } else if (TASTE_FILTER === 'following_followers') {
-          list = list.filter(p => p.sourceType === 'following' || p.sourceType === 'follower');
-        } else if (TASTE_FILTER === 'follower') {
-          list = list.filter(p => p.sourceType === 'follower');
-        } else if (TASTE_FILTER === 'newly_fetched') {
-          list = list.filter(p => NEWLY_FETCHED_IDS.has(p.id));
-        }
-        if (TASTE_CREATOR !== 'all') {
-          list = list.filter(p => p.authorUsername === TASTE_CREATOR);
-        }
-        if (TASTE_MEDIA !== 'all') {
-          list = list.filter(p => p.mediaType === TASTE_MEDIA);
-        }
-        // Pin newly fetched posts FIRST, then current question picks, then chosen sort
-        list = [...list].sort((a, b) => {
-          const na = NEWLY_FETCHED_IDS.has(a.id) ? 1 : 0;
-          const nb = NEWLY_FETCHED_IDS.has(b.id) ? 1 : 0;
-          if (na !== nb) return nb - na;
-          const taPick = TURN_PICKS.has(a.id) ? 1 : 0;
-          const tbPick = TURN_PICKS.has(b.id) ? 1 : 0;
-          if (taPick !== tbPick) return tbPick - taPick;
-          if (TASTE_SORT === 'interactions') {
-            return getPostScores(b).interactionScore - getPostScores(a).interactionScore;
-          }
-          if (TASTE_SORT === 'post_date') {
-            return (b.timestamp || '').localeCompare(a.timestamp || '');
-          }
-          return (b.fetchedAt || b.timestamp || '').localeCompare(a.fetchedAt || a.timestamp || '');
-        });
-      } else if (!['all', 'done'].includes(ACTIVE_TAB)) {
-        list = list.filter(p => p.sourceType === ACTIVE_TAB);
-      }
-
-      const newlyVisibleCount = TASTE_MODE ? list.filter(p => NEWLY_FETCHED_IDS.has(p.id)).length : 0;
-      const newBanner = document.getElementById('newlyFetchedBanner');
-      if (TASTE_MODE && newlyVisibleCount > 0) {
-        newBanner.style.display = 'flex';
-        newBanner.innerHTML = `
-          <span>✨ <strong>${newlyVisibleCount} newly fetched post${newlyVisibleCount === 1 ? '' : 's'}</strong> pinned at the top below (outlined in green).</span>
-          <button class="btn-sm" onclick="clearNewlyFetchedHighlight()">Clear "New" Highlight</button>
-        `;
-      } else {
-        newBanner.style.display = 'none';
-      }
+      let list = ACTIVE_TAB === 'done' ? done : pending;
+      if (!['all', 'done'].includes(ACTIVE_TAB)) list = list.filter(p => p.sourceType === ACTIVE_TAB);
 
       const sortBar = document.getElementById('sortBar');
-      if (!TASTE_MODE && ACTIVE_TAB !== 'done') {
+      if (ACTIVE_TAB !== 'done') {
         sortBar.style.display = 'flex';
         const sortOpts = [
-          { id: 'total', label: '⭐ Total Score (70% Rel / 30% Int)' },
-          { id: 'relevance', label: '🎯 Relevance Only' },
-          { id: 'interaction', label: '🔥 Interactions Only' },
+          { id: 'total', label: '⭐ Total (70% Rel / 30% Int)' },
+          { id: 'relevance', label: '🎯 Relevance' },
+          { id: 'interaction', label: '🔥 Interactions' },
         ];
         sortBar.innerHTML = `
-          <span>Order within channel:</span>
-          <div class="chips">
-            ${sortOpts.map(s => `<button class="draft-pill ${SORT_BY === s.id ? 'selected' : ''}" onclick="SORT_BY='${s.id}'; render();">${s.label}</button>`).join('')}
-          </div>
+          <span>Sort channel by:</span>
+          <div class="chips">${sortOpts.map(s => `<button class="draft-pill ${SORT_BY === s.id ? 'selected' : ''}" onclick="SORT_BY='${s.id}'; render();">${s.label}</button>`).join('')}</div>
         `;
         list = [...list].sort((a, b) => {
-          const sa = getPostScores(a);
-          const sb = getPostScores(b);
+          const sa = getPostScores(a), sb = getPostScores(b);
           if (SORT_BY === 'total') {
             const ta = sa.totalScore !== null ? sa.totalScore : -1;
             const tb = sb.totalScore !== null ? sb.totalScore : -1;
@@ -1652,156 +1119,316 @@
 
       const grid = document.getElementById('feedGrid');
       if (!list.length) {
-        grid.innerHTML = `<div class="empty" style="grid-column:1/-1;">No posts in this tab yet. Tap <strong>Refresh Feed</strong> or add handles/hashtags above.</div>`;
+        grid.innerHTML = `<div class="empty" style="grid-column:1/-1;">No posts here yet. Click <strong>↻ Refresh</strong> or <strong>+ Sources</strong>.</div>`;
         return;
       }
 
       const angleLabels = { fit_critique: 'Fit / Detail', banter: 'Banter', question: 'Question' };
-
       grid.innerHTML = list.map(p => {
         const rawImg = p.thumbnailUrl || (p.mediaType !== 'VIDEO' ? p.mediaUrl : '');
         const imgSrc = proxyImgUrl(rawImg);
         const embedSrc = igEmbedUrl(p.permalink);
-        const useEmbedByDefault = !imgSrc && Boolean(embedSrc);
+        const useEmbed = !imgSrc && Boolean(embedSrc);
         const drafts = p.drafts || [];
         const initialText = p.postedComment || (drafts[0] ? drafts[0].text : '');
         const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
         const badgeLabel = { follower: 'Follower', following: 'Following', non_follower: 'Non-Follower', hashtag: p.sourceRef, manual: 'Quick Paste' }[p.sourceType] || p.sourceType;
-        const isTastePicked = TASTE_PICKS.has(p.id);
-        const isTurnPicked = TASTE_MODE && TURN_PICKS.has(p.id);
-        const isNewlyFetched = TASTE_MODE && NEWLY_FETCHED_IDS.has(p.id);
         const hasScore = typeof p.relevanceScore === 'number';
         const scoreCls = hasScore ? (p.relevanceScore >= 75 ? 'b-score-high' : (p.relevanceScore >= 45 ? 'b-score-mid' : 'b-score-low')) : 'b-score-low';
         const sc = getPostScores(p);
 
-        const hasAnyMediaForAi = Boolean(
-          p.mediaUrl || p.thumbnailUrl || (Array.isArray(p.childMediaUrls) && p.childMediaUrls.length > 0)
-        );
-        let mediaFlagHtml = '';
-        if (p.lastDraftMediaMode === 'caption_only') {
-          mediaFlagHtml = `<div class="media-flag flag-warn" title="${escapeHtml(p.lastDraftMediaNote || '')}">⚠️ Drafted from caption only — AI couldn't see media</div>`;
-        } else if (p.lastDraftMediaMode === 'video') {
-          mediaFlagHtml = `<div class="media-flag flag-video" title="${escapeHtml(p.lastDraftMediaNote || '')}">🎬 ${escapeHtml(p.lastDraftMediaNote || 'AI watched video')}</div>`;
-        } else if (p.lastDraftMediaMode === 'multi_image') {
-          mediaFlagHtml = `<div class="media-flag flag-visual" title="${escapeHtml(p.lastDraftMediaNote || '')}">🖼️ ${escapeHtml(p.lastDraftMediaNote || 'AI viewed carousel slides')}</div>`;
-        } else if (p.lastDraftMediaMode === 'image') {
-          mediaFlagHtml = `<div class="media-flag flag-visual" title="${escapeHtml(p.lastDraftMediaNote || '')}">👁️ ${escapeHtml(p.lastDraftMediaNote || 'AI viewed image')}</div>`;
-        } else if (!hasAnyMediaForAi) {
-          mediaFlagHtml = `<div class="media-flag flag-warn" title="Meta did not provide a downloadable media URL for this post (common on Reels with copyrighted audio or manual links).">⚠️ AI can't see media — caption only</div>`;
-        }
+        const hasMedia = Boolean(p.mediaUrl || p.thumbnailUrl || (p.childMediaUrls && p.childMediaUrls.length));
+        let flagHtml = '';
+        if (p.lastDraftMediaMode === 'caption_only') flagHtml = `<div class="media-flag flag-warn">⚠️ Drafted from caption only</div>`;
+        else if (p.lastDraftMediaMode === 'video') flagHtml = `<div class="media-flag flag-video">🎬 AI watched video</div>`;
+        else if (p.lastDraftMediaMode === 'multi_image') flagHtml = `<div class="media-flag flag-visual">🖼️ ${escapeHtml(p.lastDraftMediaNote || 'AI viewed slides')}</div>`;
+        else if (p.lastDraftMediaMode === 'image') flagHtml = `<div class="media-flag flag-visual">👁️ AI viewed photo</div>`;
+        else if (!hasMedia) flagHtml = `<div class="media-flag flag-warn">⚠️ Caption only — AI can't see media</div>`;
 
         return `
-          <div class="card ${isTurnPicked ? 'turn-picked' : (TASTE_MODE && isTastePicked ? 'taste-picked' : (isNewlyFetched ? 'newly-fetched' : ''))}">
-            <div class="card-media ${useEmbedByDefault ? 'is-embed' : ''}">
+          <div class="card">
+            <div class="card-media ${useEmbed ? 'is-embed' : ''}">
               ${imgSrc
-                ? `<img src="${escapeHtml(imgSrc)}" alt="Post preview" loading="lazy" onerror='onImgError(this, ${JSON.stringify(p.permalink)})' />
-                   <div class="placeholder" style="display:none;">${escapeHtml(p.mediaType)} preview unavailable<br/><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open Post on Instagram ↗</a></div>
-                   ${embedSrc ? `<button class="embed-toggle" onclick='switchToEmbed(this, ${JSON.stringify(p.permalink)})'>${p.mediaType === 'CAROUSEL_ALBUM' ? '⇆ Swipe Carousel' : '▶ Interactive Embed'}</button>` : ''}`
+                ? `<img src="${escapeHtml(imgSrc)}" alt="Post" loading="lazy" onerror='onImgError(this, ${JSON.stringify(p.permalink)}, true)' />
+                   <div class="placeholder" style="display:none;"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open on Instagram ↗</a></div>
+                   ${embedSrc ? `<button class="embed-toggle" onclick='switchToEmbed(this, ${JSON.stringify(p.permalink)})'>${p.mediaType === 'CAROUSEL_ALBUM' ? '⇆ Swipe' : '▶ Embed'}</button>` : ''}`
                 : (embedSrc
-                    ? `<iframe src="${escapeHtml(embedSrc)}" loading="lazy" allowtransparency="true" allowfullscreen="true" scrolling="no" title="Instagram post embed"></iframe>`
-                    : `<div class="placeholder">${escapeHtml(p.mediaType)}<br/><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Preview on Instagram ↗</a></div>`)
+                    ? `<iframe src="${escapeHtml(embedSrc)}" loading="lazy" allowtransparency="true" allowfullscreen="true" scrolling="no"></iframe>`
+                    : `<div class="placeholder"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open on Instagram ↗</a></div>`)
               }
-              ${!useEmbedByDefault ? `
-                <div class="badge-row">
-                  <span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(badgeLabel)}</span>
-                  <span class="badge ${isNewlyFetched ? 'b-new' : ''}">${isNewlyFetched ? '✨ NEW' : escapeHtml(p.mediaType)}</span>
-                </div>
-              ` : ''}
+              ${!useEmbed ? `<div class="badge-row"><span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(badgeLabel)}</span><span class="badge">${escapeHtml(p.mediaType)}</span></div>` : ''}
             </div>
             <div class="card-body">
               <div class="meta">
                 <div>
                   <span class="handle">${escapeHtml(handleLabel)}</span>
-                  <div style="font-size:11px; color:var(--muted);">${timeAgo(p.timestamp)} ${p.likeCount != null ? `· ♥ ${p.likeCount.toLocaleString()}` : ''} ${p.commentsCount != null ? `· 💬 ${p.commentsCount.toLocaleString()}` : ''}</div>
+                  <div style="font-size:11px; color:var(--muted);">${timeAgo(p.timestamp)}</div>
                 </div>
               </div>
               <div class="score-row">
                 ${sc.totalScore !== null ? `
                   <div class="grade-wrap">
-                    <button type="button" class="grade-pill b-total" onclick="toggleGradePopover(this, event)" aria-label="Show total score breakdown">
-                      ⭐ Total ${sc.totalScore.toFixed(1)} ⓘ
-                    </button>
-                    <div class="grade-popover" style="left:0; right:auto;" onclick="event.stopPropagation()">
-                      <div class="gp-title">Total Score (70% Rel / 30% Int)</div>
-                      <div class="gp-row"><span>🎯 Rel %ile (${sc.relPct}% × 0.70)</span><strong>${(sc.relPct * 0.7).toFixed(1)}</strong></div>
-                      <div class="gp-row"><span>🔥 Int %ile (${sc.intPct}% × 0.30)</span><strong>${(sc.intPct * 0.3).toFixed(1)}</strong></div>
+                    <button type="button" class="grade-pill b-total" onclick="toggleGradePopover(this, event)">⭐ ${sc.totalScore.toFixed(1)} ⓘ</button>
+                    <div class="grade-popover" onclick="event.stopPropagation()">
+                      <div class="gp-title">Total (70% Rel / 30% Int)</div>
+                      <div class="gp-row"><span>🎯 Rel %ile (${sc.relPct}% × 0.7)</span><strong>${(sc.relPct * 0.7).toFixed(1)}</strong></div>
+                      <div class="gp-row"><span>🔥 Int %ile (${sc.intPct}% × 0.3)</span><strong>${(sc.intPct * 0.3).toFixed(1)}</strong></div>
                       <div class="gp-divider"></div>
-                      <div class="gp-row"><span>Weighted Total</span><strong>${sc.totalScore.toFixed(1)} / 100</strong></div>
-                      <div style="font-size:10px; color:var(--muted); margin-top:6px;">Percentiles ranked across all graded pending posts.</div>
+                      <div class="gp-row"><span>Total</span><strong>${sc.totalScore.toFixed(1)} / 100</strong></div>
                     </div>
                   </div>
                 ` : ''}
                 ${hasScore ? `
                   <div class="grade-wrap">
-                    <button type="button" class="grade-pill ${scoreCls}" onclick="toggleGradePopover(this, event)" aria-label="Show relevance grade explanation">
-                      🎯 Rel ${p.relevanceScore}/100 ⓘ
-                    </button>
-                    <div class="grade-popover" style="left:0; right:auto;" onclick="event.stopPropagation()">
-                      <div class="gp-title">Ace Relevance: ${p.relevanceScore} / 100${sc.relPct !== null ? ` (${sc.relPct}%ile)` : ''}</div>
-                      <div>${escapeHtml(p.relevanceReason || 'Graded against your Ace Interests criteria.')}</div>
+                    <button type="button" class="grade-pill ${scoreCls}" onclick="toggleGradePopover(this, event)">🎯 ${p.relevanceScore} ⓘ</button>
+                    <div class="grade-popover" onclick="event.stopPropagation()">
+                      <div class="gp-title">Relevance: ${p.relevanceScore}/100${sc.relPct !== null ? ` (${sc.relPct}%ile)` : ''}</div>
+                      <div>${escapeHtml(p.relevanceReason || 'Graded against your Relevance Rubric.')}</div>
                     </div>
                   </div>
                 ` : ''}
                 <div class="grade-wrap">
-                  <button type="button" class="grade-pill b-interact" onclick="toggleGradePopover(this, event)" aria-label="Show interaction score breakdown">
-                    🔥 Int ${sc.interactionScore.toLocaleString()} ⓘ
-                  </button>
+                  <button type="button" class="grade-pill b-interact" onclick="toggleGradePopover(this, event)">🔥 ${sc.interactionScore.toLocaleString()} ⓘ</button>
                   <div class="grade-popover" onclick="event.stopPropagation()">
-                    <div class="gp-title">Interaction Score (Uncapped)${sc.intPct !== null ? ` · ${sc.intPct}%ile` : ''}</div>
-                    <div class="gp-row"><span>♥ Likes (${sc.likes.toLocaleString()} × ${LIKE_WEIGHT})</span><strong>${sc.likePoints.toLocaleString()}</strong></div>
-                    <div class="gp-row"><span>💬 Comments (${sc.comments.toLocaleString()} × ${COMMENT_WEIGHT})</span><strong>${sc.commentPoints.toLocaleString()}</strong></div>
+                    <div class="gp-title">Interactions (Uncapped)${sc.intPct !== null ? ` · ${sc.intPct}%ile` : ''}</div>
+                    <div class="gp-row"><span>♥ Likes (${sc.likes.toLocaleString()} × 1)</span><strong>${sc.likePoints.toLocaleString()}</strong></div>
+                    <div class="gp-row"><span>💬 Comments (${sc.comments.toLocaleString()} × 5)</span><strong>${sc.commentPoints.toLocaleString()}</strong></div>
                     <div class="gp-divider"></div>
                     <div class="gp-row"><span>Weighted Sum</span><strong>${sc.interactionScore.toLocaleString()}</strong></div>
-                    <div style="font-size:10px; color:var(--muted); margin-top:6px;">Public Likes &amp; Comments from Meta's API (saves/shares are private).</div>
                   </div>
                 </div>
               </div>
-              ${mediaFlagHtml}
+              ${flagHtml}
               <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
-
-              ${TASTE_MODE ? `
-                <div class="card-footer" style="margin-top:auto;">
-                  ${activeQuestion && activeQuestion.type === 'select_posts' ? `
-                    <button class="${isTurnPicked ? 'btn-primary' : ''}" style="flex:1; justify-content:center;" onclick='toggleTurnPick(${JSON.stringify(p.id)}, ${activeQuestion.maxPicks || 3})'>
-                      ${isTurnPicked ? '✓ Picked for Question ' + activeQuestion.stepNumber : '+ Pick for Question ' + activeQuestion.stepNumber}
-                    </button>
-                  ` : `
-                    <button class="${isTastePicked ? 'btn-primary' : ''}" style="flex:1; justify-content:center;" onclick='toggleTastePick(${JSON.stringify(p.id)})'>
-                      ${isTastePicked ? '★ Saved Reference' : '☆ Save Reference'}
-                    </button>
-                  `}
-                  <a class="btn" href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open ↗</a>
-                  <button class="btn-reject" onclick='setStatus(${JSON.stringify(p.id)}, "rejected")' title="Permanently reject from comment queue">✕</button>
+              ${drafts.length ? `
+                <div class="draft-pills">
+                  ${drafts.map((d, idx) => `<button class="draft-pill ${idx === 0 ? 'selected' : ''}" data-draft-group="${escapeHtml(p.id)}" onclick='selectDraft(${JSON.stringify(p.id)}, ${idx}, ${JSON.stringify(d.text)})'>${escapeHtml(angleLabels[d.angle] || d.angle)}</button>`).join('')}
+                  ${STATE.config.hasGeminiKey ? `<button class="draft-pill" onclick='draftOne(${JSON.stringify(p.id)})'>↻</button>` : ''}
                 </div>
-              ` : `
-                ${drafts.length ? `
-                  <div class="draft-pills">
-                    ${drafts.map((d, idx) => `
-                      <button class="draft-pill ${idx === 0 ? 'selected' : ''}" data-draft-group="${escapeHtml(p.id)}"
-                        onclick='selectDraft(${JSON.stringify(p.id)}, ${idx}, ${JSON.stringify(d.text)})'>
-                        ${escapeHtml(angleLabels[d.angle] || d.angle)}
-                      </button>
-                    `).join('')}
-                    ${STATE.config.hasGeminiKey ? `<button class="draft-pill" onclick='draftOne(${JSON.stringify(p.id)})'>↻ Re-draft</button>` : ''}
-                  </div>
-                ` : (STATE.config.hasGeminiKey && p.status === 'pending'
-                  ? `<div><button class="btn-sm" onclick='draftOne(${JSON.stringify(p.id)})'>✨ Draft Ace Options</button></div>`
-                  : '')}
+              ` : (STATE.config.hasGeminiKey && p.status === 'pending' ? `<div><button class="btn-sm" onclick='draftOne(${JSON.stringify(p.id)})'>✨ Draft</button></div>` : '')}
+              <textarea id="box-${escapeHtml(p.id)}" class="comment-box" placeholder="Write or edit comment...">${escapeHtml(initialText)}</textarea>
+              <div class="card-footer">
+                <button class="btn-primary" onclick='copyAndOpen(${JSON.stringify(p.id)}, ${JSON.stringify(p.permalink)})'>📋 Copy &amp; Open ↗</button>
+                ${p.status === 'pending'
+                  ? `<button class="btn-done" onclick='setStatus(${JSON.stringify(p.id)}, "done")'>✓ Done</button>
+                     <button class="btn-reject" onclick='setStatus(${JSON.stringify(p.id)}, "rejected")' title="Permanently reject">✕ Reject</button>`
+                  : `<button class="btn-ghost" onclick='setStatus(${JSON.stringify(p.id)}, "pending")'>Restore</button>`
+                }
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
 
-                <textarea id="box-${escapeHtml(p.id)}" class="comment-box" placeholder="Write or edit Ace's comment here...">${escapeHtml(initialText)}</textarea>
+    function renderTasteArchitect() {
+      const iv = STATE.settings?.tasteInterview || null;
+      const q = iv && iv.status === 'in_progress' ? iv.currentQuestion : null;
+      const qPane = document.getElementById('interviewQuestionPane');
+      const rPane = document.getElementById('liveRubricPane');
 
-                <div class="card-footer">
-                  <button class="btn-primary" onclick='copyAndOpen(${JSON.stringify(p.id)}, ${JSON.stringify(p.permalink)})'>
-                    📋 Copy &amp; Open Post ↗
+      // 1. Left Pane: Active Question (1 at a time)
+      if (!iv || iv.status === 'idle') {
+        qPane.innerHTML = `
+          <div class="arch-card active-q">
+            <div class="q-kicker">Blank-Slate Guided Builder</div>
+            <div class="q-title">Build Your Relevance Rubric Step-by-Step</div>
+            <div class="q-helper">
+              The AI makes <strong>zero assumptions</strong> about your niche or taste. It starts by asking you to pick 5 photo/carousel posts you like, analyzes their visuals, and guides you one multiple-choice or visual question at a time until your Relevance Rubric is optimal.
+            </div>
+            <button id="btnStartInterview" class="btn-primary" onclick="startGuidedInterview()">✨ Start Taste Architect</button>
+          </div>
+        `;
+      } else if (iv.status === 'in_progress' && q) {
+        const isSelect = q.type === 'select_posts';
+        const isMC = q.type === 'multiple_choice' && Array.isArray(q.options) && q.options.length > 0;
+        const letters = ['A', 'B', 'C', 'D', 'E'];
+
+        qPane.innerHTML = `
+          <div class="arch-card active-q">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <div class="q-kicker" style="margin:0;">Question ${q.stepNumber} · ${isSelect ? (q.pickIntent === 'negative' ? 'Pick Posts to Avoid' : 'Pick Visual Examples') : (isMC ? 'Multiple Choice' : 'Quick Question')}</div>
+              <div style="display:flex; gap:6px;">
+                ${iv.turns.length >= 1 ? `<button class="btn-sm btn-done" onclick="applyInterviewRubric()">Finish &amp; Apply</button>` : ''}
+                <button class="btn-sm btn-ghost" onclick="resetGuidedInterview()">Restart</button>
+              </div>
+            </div>
+            ${iv.lastLearnedNote && iv.turns.length > 0 ? `<div class="learned-pill">✓ ${escapeHtml(iv.lastLearnedNote)}</div>` : ''}
+            <div class="q-title">${escapeHtml(q.prompt)}</div>
+            ${q.helperText ? `<div class="q-helper">${escapeHtml(q.helperText)}</div>` : ''}
+
+            ${isMC ? `
+              <div class="mc-list">
+                ${q.options.map((opt, idx) => `
+                  <button type="button" class="mc-opt ${TURN_CHOICE === opt ? 'selected' : ''}" onclick='selectTurnChoice(${JSON.stringify(opt)})'>
+                    <span class="mc-letter">${letters[idx] || idx + 1}</span>
+                    <span>${escapeHtml(opt)}</span>
                   </button>
-                  ${p.status === 'pending' ? `
-                    <button class="btn-done" onclick='setStatus(${JSON.stringify(p.id)}, "done")'>✓ Done</button>
-                    <button class="btn-reject" onclick='setStatus(${JSON.stringify(p.id)}, "rejected")' title="Permanently remove from comment queue">✕ Reject</button>
-                  ` : `
-                    <button class="btn-skip" onclick='setStatus(${JSON.stringify(p.id)}, "pending")'>Restore</button>
-                  `}
-                </div>
-              `}
+                `).join('')}
+              </div>
+            ` : ''}
+
+            ${isSelect ? `
+              <div class="pick-status">
+                🖼️ Selected <strong>${TURN_PICKS.size} / ${q.maxPicks || 5}</strong> photo/carousel posts from the picker below.
+                ${TURN_PICKS.size > 0 ? `<a href="#" onclick="TURN_PICKS.clear(); render(); return false;" style="margin-left:8px; color:#bae6fd;">Clear picks</a>` : ''}
+              </div>
+            ` : ''}
+
+            <div class="form-row" style="margin-bottom:0;">
+              <input id="interviewAnswerNote" type="text" style="flex:1; min-width:180px;" placeholder="${q.type === 'open' ? 'Type your answer...' : 'Optional extra note...'}" onkeydown="if(event.key==='Enter') submitInterviewAnswer()" />
+              <button id="btnSubmitInterview" class="btn-primary" onclick="submitInterviewAnswer()">Submit &amp; Next →</button>
+            </div>
+          </div>
+        `;
+      } else if (iv.status === 'complete') {
+        qPane.innerHTML = `
+          <div class="arch-card complete-q">
+            <div class="q-kicker" style="color:var(--green);">✓ Rubric Optimal &amp; Complete (${iv.turns.length} Questions)</div>
+            <div class="q-title">${escapeHtml(iv.completionMessage || 'Your Relevance Grading Rubric is optimal and ready to apply!')}</div>
+            <div class="q-helper">Click below to save this rubric and re-grade your entire queue.</div>
+            <div class="actions">
+              <button id="btnApplyInterview" class="btn-primary" onclick="applyInterviewRubric()">✓ Apply Rubric &amp; Re-Grade Queue</button>
+              <button onclick="startGuidedInterview()">Start New Interview</button>
+            </div>
+          </div>
+        `;
+      }
+
+      // 2. Right Pane: Live Evolving Rubric + Stored Example Images
+      const liveRubric = (iv && iv.draftRubric) ? iv.draftRubric : (STATE.settings?.relevanceCriteria || '');
+      const liveSummary = (iv && iv.draftSummary) ? iv.draftSummary : (STATE.settings?.tasteSummary || '');
+      const examples = (iv && Array.isArray(iv.rubricExamples) && iv.rubricExamples.length)
+        ? iv.rubricExamples
+        : (STATE.settings?.rubricExamples || []);
+
+      rPane.innerHTML = `
+        <div class="arch-card">
+          <div class="q-kicker">Live Evolving Relevance Rubric</div>
+          ${liveSummary ? `<div style="font-size:13px; color:#e5e7eb; margin-bottom:10px;">${escapeHtml(liveSummary)}</div>` : ''}
+          <div class="rubric-text">${escapeHtml(liveRubric || 'Answer Question 1 to start building your Relevance Rubric from scratch.')}</div>
+
+          <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin-bottom:8px;">
+            Stored Rubric Example Images (${examples.length})
+          </div>
+          ${examples.length ? `
+            <div class="example-thumbs">
+              ${examples.map(ex => `
+                <a class="ex-thumb ${ex.intent === 'negative' ? 'neg' : ''}" href="${escapeHtml(ex.permalink)}" target="_blank" rel="noopener" title="${escapeHtml(ex.label + ' (@' + ex.authorUsername + ')')}">
+                  ${ex.imageUrl ? `<img src="${escapeHtml(proxyImgUrl(ex.imageUrl))}" alt="${escapeHtml(ex.label)}" loading="lazy" />` : `<div style="height:78px; display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--muted);">@${escapeHtml(ex.authorUsername)}</div>`}
+                  <div class="ex-lbl">${ex.intent === 'negative' ? '✕ ' : ''}${escapeHtml(ex.label)}</div>
+                </a>
+              `).join('')}
+            </div>
+          ` : `<div style="font-size:12px; color:var(--muted);">Photos &amp; carousels you pick during the interview are stored right here as visual benchmarks.</div>`}
+
+          <details style="margin-top:12px;">
+            <summary style="cursor:pointer; font-size:12px; color:var(--muted);">Direct Edit Rubric Text</summary>
+            <div style="margin-top:8px;">
+              <textarea id="manualRubricInput" rows="3" style="width:100%; margin-bottom:8px;">${escapeHtml(STATE.settings?.relevanceCriteria || '')}</textarea>
+              <button class="btn-sm btn-primary" onclick="saveManualCriteria()">Save &amp; Re-Grade Queue</button>
+            </div>
+          </details>
+        </div>
+      `;
+
+      // 3. Bottom: Pickable Photo & Carousel Posts (Reels/Videos strictly excluded!)
+      const pickableAll = STATE.posts.filter(p => p.mediaType !== 'VIDEO' && p.mediaType !== 'REEL');
+      const creators = [...new Set(
+        pickableAll
+          .filter(p => p.authorUsername && (TASTE_FILTER === 'all' || p.sourceType === 'following' || p.sourceType === 'follower'))
+          .map(p => p.authorUsername)
+      )].sort();
+      if (TASTE_CREATOR !== 'all' && !creators.includes(TASTE_CREATOR)) TASTE_CREATOR = 'all';
+
+      const srcFilters = [
+        { id: 'following', label: 'Following' },
+        { id: 'following_followers', label: 'Following + Followers' },
+        { id: 'newly_fetched', label: `New (${NEWLY_FETCHED_IDS.size})` },
+        { id: 'all', label: 'All Photos' },
+      ];
+      document.getElementById('tasteFilterRow').innerHTML = `
+        ${srcFilters.map(f => `<button class="draft-pill ${TASTE_FILTER === f.id ? 'selected' : ''}" onclick="TASTE_FILTER='${f.id}'; render();">${f.label}</button>`).join('')}
+        <select onchange="TASTE_CREATOR=this.value; render();" style="padding:4px 8px; font-size:12px;">
+          <option value="all">Creator: All (${creators.length})</option>
+          ${creators.map(c => `<option value="${escapeHtml(c)}" ${TASTE_CREATOR === c ? 'selected' : ''}>@${escapeHtml(c)}</option>`).join('')}
+        </select>
+        <select onchange="TASTE_SORT=this.value; render();" style="padding:4px 8px; font-size:12px;">
+          <option value="date_added" ${TASTE_SORT === 'date_added' ? 'selected' : ''}>Date Added</option>
+          <option value="post_date" ${TASTE_SORT === 'post_date' ? 'selected' : ''}>Post Date</option>
+          <option value="interactions" ${TASTE_SORT === 'interactions' ? 'selected' : ''}>Interactions</option>
+        </select>
+      `;
+
+      let list = pickableAll;
+      if (TASTE_FILTER === 'following') list = list.filter(p => p.sourceType === 'following');
+      else if (TASTE_FILTER === 'following_followers') list = list.filter(p => p.sourceType === 'following' || p.sourceType === 'follower');
+      else if (TASTE_FILTER === 'newly_fetched') list = list.filter(p => NEWLY_FETCHED_IDS.has(p.id));
+      if (TASTE_CREATOR !== 'all') list = list.filter(p => p.authorUsername === TASTE_CREATOR);
+
+      list = [...list].sort((a, b) => {
+        const na = NEWLY_FETCHED_IDS.has(a.id) ? 1 : 0;
+        const nb = NEWLY_FETCHED_IDS.has(b.id) ? 1 : 0;
+        if (na !== nb) return nb - na;
+        const pa = TURN_PICKS.has(a.id) ? 1 : 0;
+        const pb = TURN_PICKS.has(b.id) ? 1 : 0;
+        if (pa !== pb) return pb - pa;
+        if (TASTE_SORT === 'interactions') return getPostScores(b).interactionScore - getPostScores(a).interactionScore;
+        if (TASTE_SORT === 'post_date') return (b.timestamp || '').localeCompare(a.timestamp || '');
+        return (b.fetchedAt || b.timestamp || '').localeCompare(a.fetchedAt || a.timestamp || '');
+      });
+
+      const newCount = list.filter(p => NEWLY_FETCHED_IDS.has(p.id)).length;
+      const newBanner = document.getElementById('newlyFetchedBanner');
+      if (newCount > 0) {
+        newBanner.style.display = 'flex';
+        newBanner.innerHTML = `<span>✨ <strong>${newCount} newly fetched photo/carousel post${newCount === 1 ? '' : 's'}</strong> pinned first below.</span><button class="btn-sm" onclick="clearNewlyFetchedHighlight()">Clear Highlight</button>`;
+      } else {
+        newBanner.style.display = 'none';
+      }
+
+      const pickerGrid = document.getElementById('pickerGrid');
+      if (!list.length) {
+        pickerGrid.innerHTML = `<div class="empty" style="grid-column:1/-1;">No photo/carousel posts in this filter. Click <strong>📥 Import following.json</strong> or switch filter to <strong>All Photos</strong>.</div>`;
+        return;
+      }
+
+      const canPickNow = Boolean(q && q.type === 'select_posts');
+      const maxPicks = q?.maxPicks || 5;
+      const priorPickCounts = {};
+      examples.forEach(ex => { priorPickCounts[ex.postId] = (priorPickCounts[ex.postId] || 0) + 1; });
+
+      pickerGrid.innerHTML = list.map(p => {
+        const rawImg = p.thumbnailUrl || (p.childMediaUrls && p.childMediaUrls[0]) || p.mediaUrl || '';
+        const imgSrc = proxyImgUrl(rawImg);
+        const isPicked = TURN_PICKS.has(p.id);
+        const isNew = NEWLY_FETCHED_IDS.has(p.id);
+        const usedTimes = priorPickCounts[p.id] || 0;
+        const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
+
+        return `
+          <div class="card ${isPicked ? 'turn-picked' : (isNew ? 'newly-fetched' : '')}">
+            <div class="card-media">
+              ${imgSrc
+                ? `<img src="${escapeHtml(imgSrc)}" alt="Example" loading="lazy" onerror='onImgError(this, ${JSON.stringify(p.permalink)}, false)' />
+                   <div class="placeholder" style="display:none;"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open ↗</a></div>`
+                : `<div class="placeholder"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open on Instagram ↗</a></div>`
+              }
+              <div class="badge-row">
+                <span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(handleLabel)}</span>
+                <span class="badge ${isNew ? 'b-new' : ''}">${isNew ? '✨ NEW' : (usedTimes ? `★ ×${usedTimes}` : escapeHtml(p.mediaType === 'CAROUSEL_ALBUM' ? 'CAROUSEL' : 'PHOTO'))}</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
+              <div class="card-footer">
+                ${canPickNow ? `
+                  <button class="${isPicked ? 'btn-primary' : ''}" style="flex:1; justify-content:center;" onclick='toggleTurnPick(${JSON.stringify(p.id)}, ${maxPicks})'>
+                    ${isPicked ? '✓ Picked' : '+ Pick'}
+                  </button>
+                ` : `<a class="btn" style="flex:1; justify-content:center;" href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">View ↗</a>`}
+                <button class="btn-reject btn-sm" onclick='setStatus(${JSON.stringify(p.id)}, "rejected")' title="Permanently reject">✕</button>
+              </div>
             </div>
           </div>
         `;
