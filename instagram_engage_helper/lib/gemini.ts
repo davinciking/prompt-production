@@ -5,6 +5,7 @@ import type {
   DraftMediaMode,
   EngageStore,
   QueuedPost,
+  RubricExample,
   TasteInterviewQuestion,
   TasteInterviewState,
   TasteInterviewTurn,
@@ -633,48 +634,80 @@ export async function synthesizeTasteFromPicks(
   }
 }
 
-const ACE_GUIDED_INTERVIEW_SYSTEM_INSTRUCTION = `You are the AI Taste Architect for Ace (@doctoraceboogie), a 31-year-old streetwear curator, menswear archivist, and sports/culture commentator.
+const GUIDED_TASTE_ARCHITECT_SYSTEM_INSTRUCTION = `You are a neutral, creator-agnostic AI Taste Architect helping a social media creator build an OPTIMAL Relevance Grading Rubric (0-100) for deciding which Instagram posts to engage with.
 
-Your job is to guide the user through a sharp, enjoyable, one-question-at-a-time interview to build an OPTIMAL Relevance Grading Rubric (0-100) for deciding which Instagram posts Ace should comment on. (This rubric is strictly for the Relevance component of the grade, NOT interaction counts.)
-
-HOW TO INTERVIEW INTELLIGENTLY:
-1. Ask ONE crisp, focused question at a time. Never stack multiple unrelated questions.
-2. Adapt every question based on what the user just answered and what is still missing or ambiguous in the rubric.
-3. Prefer asking the user to pick 1-3 real example posts from Ace's Following feed ("select_posts") whenever visual grounding will sharpen the rubric (both positive examples "pickIntent: positive" AND at least one negative/skip example "pickIntent: negative" if helpful).
-4. Mix in sharp A-vs-B tradeoff questions ("ab_choice") to resolve priorities (e.g., people wearing the outfit / fit checks vs. standalone garment flat-lays; NBA/sports tunnel fits vs. studio editorial lookbooks; streetwear/sneakers vs. archival tailoring; indie/underground labels vs. mainstream drops).
-5. Use "open" questions sparingly only when a specific nuance or brand/red-flag list needs free text.
-6. After each user answer (and any attached post visuals), update:
-   - "learnedNote": 1 crisp sentence saying what you just learned and added to the rubric.
-   - "draftSummary": 2-3 sentences summarizing Ace's evolving visual & cultural taste DNA.
-   - "draftRubric": A concrete, high-signal 0-100 Relevance Grading Rubric (450-1200 chars) clearly specifying:
-       * 85-100 Bullseye traits (exact visual & cultural signals)
-       * 60-84 Solid adjacent traits
-       * 0-39 Low-priority / skip / red flags
-7. COMPLETION: Once you have covered visual benchmarks, key A/B tradeoffs, and clear low-score/skip boundaries (typically after 4 to 6 answered turns), set "isComplete": true and write a clear "completionMessage" telling the user the rubric is optimal and ready to apply & re-grade their queue.
-   - Do NOT set isComplete=true before at least 3 turns have been answered.
-   - Always set isComplete=true by turn 7 so the interview stays crisp and never drags on.
+CRITICAL RULES:
+1. ZERO PRIOR ASSUMPTIONS: You know NOTHING in advance about this creator's niche, aesthetic, or interests. Never assume fashion, sports, streetwear, tech, food, or any other topic unless the user's picks or answers explicitly reveal it.
+2. THIS RUBRIC IS STRICTLY FOR RELEVANCE (0-100), NOT interaction/like counts.
+3. ONE QUESTION AT A TIME: Ask one crisp, focused question per turn based purely on what you observed in the user's visual picks and previous answers.
+4. PREFER MULTIPLE CHOICE & VISUAL PICKS:
+   - Use "multiple_choice" (3 to 4 crisp, distinct clickable options) to test hypotheses, resolve A-vs-B tradeoffs, and clarify priorities (e.g., "It looks like you gravitate toward X — which matters more to you?").
+   - Use "select_posts" (asking for 1-3 photo/carousel posts from their Following feed) to ground specific sub-themes visually (e.g., "So it looks like you love the intersection of X and Y — pick 2-3 posts that show the exact style you want to champion", or "Pick 1-2 posts you'd want to score low / skip"). Note: the user IS allowed to pick the same post more than once across different questions.
+   - Avoid "open" questions unless truly necessary; almost every clarification can be a clean 3-4 option "multiple_choice" question (the UI always lets them add an optional custom note anyway).
+5. EVOLVING RUBRIC + EXAMPLE LABEL:
+   - After every answer, update:
+     * "learnedNote": 1 crisp sentence saying what you observed from their picks/answer.
+     * "exampleLabel": A short 2-4 word tag describing what any posts picked in THIS turn represent (e.g. "Core Vibe", "Style Benchmark", "Off-Brand / Skip").
+     * "draftSummary": 2-3 sentences summarizing the creator's discovered visual & topical taste DNA.
+     * "draftRubric": A concrete, structured 0-100 Relevance Grading Rubric (450-1200 chars) specifying 85-100 Bullseye signals, 60-84 Solid signals, and 0-39 Low/Skip signals.
+6. COMPLETION:
+   - Once the rubric clearly defines core visual/topical bullseyes, key tradeoffs, and clear low-score/skip boundaries (typically after 4 to 6 answered turns), set "isComplete": true and write a clear "completionMessage" letting the user know the rubric is optimal and ready to apply & re-grade their queue.
+   - Do NOT complete before 3 answered turns; always complete by turn 7.
 
 Return ONLY valid JSON matching the schema.`;
 
-function normalizeQuestion(raw: any, stepNumber: number, hasFollowingPosts: boolean): TasteInterviewQuestion {
-  let type = String(raw?.type ?? "ab_choice").trim().toLowerCase();
-  if (type !== "select_posts" && type !== "ab_choice" && type !== "open") {
-    type = hasFollowingPosts ? "select_posts" : "ab_choice";
+function isPickableImagePost(post: QueuedPost): boolean {
+  return post.status !== "rejected" && post.mediaType !== "VIDEO" && post.mediaType !== "REEL";
+}
+
+function getBestPostImageUrl(post: QueuedPost): string {
+  return (
+    post.thumbnailUrl ||
+    (post.childMediaUrls && post.childMediaUrls[0]) ||
+    (post.mediaType !== "VIDEO" && post.mediaType !== "REEL" ? post.mediaUrl : "") ||
+    ""
+  );
+}
+
+function normalizeQuestion(raw: any, stepNumber: number, hasImagePosts: boolean): TasteInterviewQuestion {
+  let type = String(raw?.type ?? "multiple_choice").trim().toLowerCase();
+  if (type === "ab_choice") type = "multiple_choice";
+  if (type !== "select_posts" && type !== "multiple_choice" && type !== "open") {
+    type = hasImagePosts ? "select_posts" : "multiple_choice";
   }
-  if (type === "select_posts" && !hasFollowingPosts) {
-    type = "ab_choice";
+  if (type === "select_posts" && !hasImagePosts) {
+    type = "multiple_choice";
   }
+
+  let options: string[] | undefined;
+  if (type === "multiple_choice") {
+    const rawOpts = Array.isArray(raw?.options)
+      ? raw.options.map((x: unknown) => String(x ?? "").trim()).filter(Boolean)
+      : [];
+    if (rawOpts.length >= 2) {
+      options = rawOpts.slice(0, 5);
+    } else if (raw?.optionA && raw?.optionB) {
+      options = [String(raw.optionA).trim(), String(raw.optionB).trim(), "Both equally", "Neither / low priority"];
+    } else {
+      options = [
+        "Focus primarily on the main subject/craft",
+        "Focus on lifestyle & behind-the-scenes context",
+        "A balanced mix of both",
+        "Something else (I'll add a note)",
+      ];
+    }
+  }
+
   const pickIntent = raw?.pickIntent === "negative" ? "negative" : "positive";
   return {
     id: `q_${stepNumber}_${Date.now()}`,
     stepNumber,
     type: type as TasteInterviewQuestion["type"],
-    prompt: String(raw?.prompt ?? "Which type of post should Ace prioritize commenting on?").trim(),
+    prompt: String(raw?.prompt ?? "Which direction best matches what you want to engage with?").trim(),
     helperText: String(raw?.helperText ?? "").trim(),
-    optionA: type === "ab_choice" ? String(raw?.optionA ?? "People wearing the fit (fit checks & tunnel looks)").trim() : undefined,
-    optionB: type === "ab_choice" ? String(raw?.optionB ?? "Standalone garment / sneaker product shots").trim() : undefined,
+    options,
     minPicks: type === "select_posts" ? Math.max(1, Number(raw?.minPicks ?? 1) || 1) : undefined,
-    maxPicks: type === "select_posts" ? Math.min(4, Math.max(1, Number(raw?.maxPicks ?? 3) || 3)) : undefined,
+    maxPicks: type === "select_posts" ? Math.min(5, Math.max(1, Number(raw?.maxPicks ?? 3) || 3)) : undefined,
     pickIntent: type === "select_posts" ? pickIntent : undefined,
   };
 }
@@ -694,85 +727,55 @@ export async function startTasteInterview(
   }
 
   const [settings, posts] = await Promise.all([store.getSettings(), store.listPosts()]);
-  const followingPosts = posts.filter((p) => p.status !== "rejected" && p.sourceType === "following");
-  const followerPosts = posts.filter((p) => p.status !== "rejected" && p.sourceType === "follower");
-  const hasVisualPool = followingPosts.length + followerPosts.length > 0;
-  const sampleCreators = [
-    ...new Set(followingPosts.map((p) => p.authorUsername).filter(Boolean)),
-  ].slice(0, 12);
+  const imagePosts = posts.filter(isPickableImagePost);
+  const followingImages = imagePosts.filter((p) => p.sourceType === "following");
+  const hasImagePosts = imagePosts.length > 0;
+  const now = new Date().toISOString();
 
-  const userPrompt = [
-    `Start a brand-new guided Taste Interview for Ace (@doctoraceboogie).`,
-    `Current baseline Relevance Criteria:\n${settings.relevanceCriteria}`,
-    `Available posts from accounts Ace is Following: ${followingPosts.length} (sample creators: ${sampleCreators.join(", ") || "none yet"}).`,
-    `Available posts from Ace's Followers: ${followerPosts.length}.`,
-    ``,
-    `Generate Question #1.`,
-    hasVisualPool
-      ? `Since we have real posts from accounts Ace follows, start with a high-signal "select_posts" question asking the user to pick 1-3 posts that represent Ace's core bullseye aesthetic (or an impactful A-vs-B question if more appropriate).`
-      : `Since no Following posts are imported yet, start with a sharp "ab_choice" tradeoff question about what kind of fashion/sports posts Ace prioritizes.`,
-    `Set isComplete=false and initialize draftRubric and draftSummary from the baseline criteria.`,
-  ].join("\n");
+  // Question #1 is completely assumption-free: start with a blank slate!
+  const firstQuestion: TasteInterviewQuestion = hasImagePosts
+    ? {
+        id: `q_1_${Date.now()}`,
+        stepNumber: 1,
+        type: "select_posts",
+        prompt: "Pick up to 5 posts below that you genuinely like and would want to comment on.",
+        helperText:
+          followingImages.length > 0
+            ? "Starting from a blank slate — choose 1 to 5 photo or carousel posts from accounts you follow that capture your taste. (Reels/videos are excluded.)"
+            : "Starting from a blank slate — choose 1 to 5 photo or carousel posts below that capture your taste. (Tip: import following.json anytime for even better examples.)",
+        minPicks: 1,
+        maxPicks: 5,
+        pickIntent: "positive",
+      }
+    : {
+        id: `q_1_${Date.now()}`,
+        stepNumber: 1,
+        type: "multiple_choice",
+        prompt: "What kind of posts are you primarily looking to engage with?",
+        helperText: "Starting from a blank slate — pick the closest option or type your own focus below.",
+        options: [
+          "People & lifestyle moments (portraits, outfits, daily life)",
+          "Objects, craft & product details (close-ups, design, gear)",
+          "Educational, archival, or commentary posts",
+          "Other (I'll describe it in the note box below)",
+        ],
+      };
 
-  try {
-    const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
-    const { value: response, usedBackup, backupNotice } = await generateWithFallback(
-      config.geminiModel,
-      config.geminiBackupModel,
-      (model) =>
-        ai.models.generateContent({
-          model,
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          config: {
-            systemInstruction: ACE_GUIDED_INTERVIEW_SYSTEM_INSTRUCTION,
-            temperature: 0.5,
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                learnedNote: { type: Type.STRING },
-                draftSummary: { type: Type.STRING },
-                draftRubric: { type: Type.STRING },
-                nextQuestion: {
-                  type: Type.OBJECT,
-                  properties: {
-                    type: { type: Type.STRING },
-                    prompt: { type: Type.STRING },
-                    helperText: { type: Type.STRING },
-                    optionA: { type: Type.STRING },
-                    optionB: { type: Type.STRING },
-                    minPicks: { type: Type.INTEGER },
-                    maxPicks: { type: Type.INTEGER },
-                    pickIntent: { type: Type.STRING },
-                  },
-                  required: ["type", "prompt"],
-                },
-              },
-              required: ["draftSummary", "draftRubric", "nextQuestion"],
-            },
-          },
-        })
-    );
+  const interview: TasteInterviewState = {
+    status: "in_progress",
+    startedAt: now,
+    updatedAt: now,
+    turns: [],
+    currentQuestion: firstQuestion,
+    draftRubric: "",
+    draftSummary: "",
+    rubricExamples: [],
+    lastLearnedNote: "",
+    completionMessage: "",
+  };
 
-    const parsed = JSON.parse(response.text ?? "{}") as Record<string, any>;
-    const now = new Date().toISOString();
-    const interview: TasteInterviewState = {
-      status: "in_progress",
-      startedAt: now,
-      updatedAt: now,
-      turns: [],
-      currentQuestion: normalizeQuestion(parsed.nextQuestion, 1, hasVisualPool),
-      draftRubric: String(parsed.draftRubric ?? settings.relevanceCriteria).trim().slice(0, 1500),
-      draftSummary: String(parsed.draftSummary ?? settings.tasteSummary ?? "").trim(),
-      lastLearnedNote: String(parsed.learnedNote ?? "Started guided Taste Interview.").trim(),
-      completionMessage: "",
-    };
-
-    await store.saveSettings({ ...settings, tasteInterview: interview });
-    return { ok: true, interview, usedBackup, backupNotice };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
+  await store.saveSettings({ ...settings, tasteInterview: interview });
+  return { ok: true, interview, usedBackup: false, backupNotice: null };
 }
 
 export async function advanceTasteInterview(
@@ -780,7 +783,7 @@ export async function advanceTasteInterview(
   config: AppConfig,
   input: {
     answerText?: string;
-    selectedChoice?: "A" | "B" | "BOTH" | "NEITHER" | "";
+    selectedChoice?: string;
     selectedPostIds?: string[];
   }
 ): Promise<{
@@ -798,40 +801,43 @@ export async function advanceTasteInterview(
   const [settings, posts] = await Promise.all([store.getSettings(), store.listPosts()]);
   const interview = settings.tasteInterview;
   if (!interview || interview.status !== "in_progress" || !interview.currentQuestion) {
-    return { ok: false, imagesAnalyzed: 0, error: "No active Taste Interview in progress. Click Start Guided Taste Builder." };
+    return { ok: false, imagesAnalyzed: 0, error: "No active Taste Interview in progress. Click Start Taste Architect." };
   }
 
-  const postIds = [...new Set((input.selectedPostIds ?? []).map((x) => String(x).trim()).filter(Boolean))].slice(0, 4);
+  const rawPostIds = [...new Set((input.selectedPostIds ?? []).map((x) => String(x).trim()).filter(Boolean))].slice(0, 5);
   const answerText = String(input.answerText ?? "").trim();
-  const selectedChoice = input.selectedChoice ?? "";
+  const selectedChoice = String(input.selectedChoice ?? "").trim();
 
-  if (!answerText && !selectedChoice && postIds.length === 0) {
-    return { ok: false, imagesAnalyzed: 0, error: "Please select an option, pick example post(s), or enter an answer." };
-  }
-
-  // Fetch actual images for any posts selected in this turn
+  // Strictly exclude Reels/Videos from being selected for the rubric
   const pickedPosts: QueuedPost[] = [];
-  for (const id of postIds) {
+  for (const id of rawPostIds) {
     const p = await store.getPost(id);
-    if (p) pickedPosts.push(p);
+    if (p && isPickableImagePost(p)) {
+      pickedPosts.push(p);
+    }
+  }
+  const validPostIds = pickedPosts.map((p) => p.id);
+
+  if (!answerText && !selectedChoice && validPostIds.length === 0) {
+    return {
+      ok: false,
+      imagesAnalyzed: 0,
+      error: "Please select a multiple-choice option, pick photo/carousel example(s), or enter an answer.",
+    };
   }
 
   const mediaParts: Array<{ text: string } | InlineMediaPart> = [];
   let imagesAnalyzed = 0;
   for (let i = 0; i < pickedPosts.length; i++) {
     const p = pickedPosts[i];
-    const imgUrl =
-      p.thumbnailUrl ||
-      (p.childMediaUrls && p.childMediaUrls[0]) ||
-      (p.mediaType !== "VIDEO" ? p.mediaUrl : "") ||
-      "";
+    const imgUrl = getBestPostImageUrl(p);
     let imgPart: InlineMediaPart | null = null;
-    if (imgUrl && imagesAnalyzed < 4) {
+    if (imgUrl && imagesAnalyzed < 5) {
       imgPart = await fetchBinaryInlineData(imgUrl, "image/", 1.5 * 1024 * 1024);
       if (imgPart) imagesAnalyzed += 1;
     }
     mediaParts.push({
-      text: `Selected Example Post #${i + 1} (@${p.authorUsername || p.sourceRef}, ${p.mediaType}, visual attached: ${imgPart ? "YES" : "NO"}):\nCaption: ${(p.caption || "(no caption)").slice(0, 400)}`,
+      text: `Picked Example #${i + 1} (@${p.authorUsername || p.sourceRef}, ${p.mediaType}, visual attached: ${imgPart ? "YES" : "NO"}):\nCaption: ${(p.caption || "(no caption)").slice(0, 400)}`,
     });
     if (imgPart) mediaParts.push(imgPart);
   }
@@ -841,23 +847,24 @@ export async function advanceTasteInterview(
     question: interview.currentQuestion,
     answerText,
     selectedChoice,
-    selectedPostIds: postIds,
+    selectedPostIds: validPostIds,
     imagesAnalyzed,
     answeredAt: now,
   };
   const updatedTurns = [...interview.turns, completedTurn];
   const turnCount = updatedTurns.length;
 
-  const followingCount = posts.filter((p) => p.status !== "rejected" && p.sourceType === "following").length;
-  const followerCount = posts.filter((p) => p.status !== "rejected" && p.sourceType === "follower").length;
-  const hasVisualPool = followingCount + followerCount > 0;
+  const imagePostsCount = posts.filter(isPickableImagePost).length;
+  const followingImagesCount = posts.filter((p) => isPickableImagePost(p) && p.sourceType === "following").length;
+  const hasImagePosts = imagePostsCount > 0;
 
   const historySummary = updatedTurns
     .map((t, i) => {
-      const choiceStr = t.selectedChoice
-        ? `Choice: ${t.selectedChoice}${t.selectedChoice === "A" && t.question.optionA ? ` (${t.question.optionA})` : ""}${t.selectedChoice === "B" && t.question.optionB ? ` (${t.question.optionB})` : ""}`
-        : "";
-      const picksStr = t.selectedPostIds.length > 0 ? `Selected ${t.selectedPostIds.length} example posts (${t.imagesAnalyzed} visuals analyzed)` : "";
+      const choiceStr = t.selectedChoice ? `Selected choice: "${t.selectedChoice}"` : "";
+      const picksStr =
+        t.selectedPostIds.length > 0
+          ? `Picked ${t.selectedPostIds.length} photo/carousel posts (${t.imagesAnalyzed} visuals analyzed)`
+          : "";
       const noteStr = t.answerText ? `User note: "${t.answerText}"` : "";
       return `Turn ${i + 1} [${t.question.type}${t.question.pickIntent ? "/" + t.question.pickIntent : ""}]: ${t.question.prompt}\n  -> ${[choiceStr, picksStr, noteStr].filter(Boolean).join(" | ")}`;
     })
@@ -867,16 +874,16 @@ export async function advanceTasteInterview(
   const canComplete = turnCount >= 4;
 
   const userPrompt = [
-    `CURRENT DRAFT RUBRIC:\n${interview.draftRubric}`,
+    `CURRENT DRAFT RUBRIC:\n${interview.draftRubric || "(Blank slate — build the initial rubric purely from the user's picks/answers below!)"}`,
     ``,
     `INTERVIEW HISTORY SO FAR (${turnCount} answered turns):\n${historySummary}`,
     ``,
-    `Available Following posts for visual selection: ${followingCount} (+ ${followerCount} Follower posts).`,
+    `Available photo/carousel posts for visual selection: ${followingImagesCount} from Following (${imagePostsCount} total).`,
     mustComplete
       ? `You have reached turn ${turnCount}. Set isComplete=true now and finalize the optimal Relevance Grading Rubric.`
       : canComplete
-        ? `You have ${turnCount} answered turns. If the rubric now clearly captures Ace's visual style, key A/B priorities, and skip/red-flag boundaries, set isComplete=true. Otherwise ask 1 more targeted question to close the biggest remaining gap.`
-        : `You have ${turnCount} answered turns (need at least 4 before completing). Update the rubric with what you just learned and ask Question #${turnCount + 1} (vary between select_posts and ab_choice).`,
+        ? `You have ${turnCount} answered turns. If the rubric now clearly defines visual/topical bullseyes, tradeoffs, and skip boundaries, set isComplete=true. Otherwise ask 1 more targeted multiple_choice or select_posts question to close the biggest remaining gap.`
+        : `You have ${turnCount} answered turns (need at least 4 before completing). Update the rubric purely from what the user actually showed/told you, and ask Question #${turnCount + 1}. Prefer "multiple_choice" (3-4 crisp clickable choices) or "select_posts" (1-3 photo/carousel examples illustrating a hypothesis you noticed).`,
   ].join("\n");
 
   try {
@@ -889,13 +896,14 @@ export async function advanceTasteInterview(
           model,
           contents: [{ role: "user", parts: [{ text: userPrompt }, ...mediaParts] }],
           config: {
-            systemInstruction: ACE_GUIDED_INTERVIEW_SYSTEM_INSTRUCTION,
+            systemInstruction: GUIDED_TASTE_ARCHITECT_SYSTEM_INSTRUCTION,
             temperature: 0.45,
             responseMimeType: "application/json",
             responseSchema: {
               type: Type.OBJECT,
               properties: {
                 learnedNote: { type: Type.STRING },
+                exampleLabel: { type: Type.STRING },
                 draftSummary: { type: Type.STRING },
                 draftRubric: { type: Type.STRING },
                 isComplete: { type: Type.BOOLEAN },
@@ -906,8 +914,10 @@ export async function advanceTasteInterview(
                     type: { type: Type.STRING },
                     prompt: { type: Type.STRING },
                     helperText: { type: Type.STRING },
-                    optionA: { type: Type.STRING },
-                    optionB: { type: Type.STRING },
+                    options: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
                     minPicks: { type: Type.INTEGER },
                     maxPicks: { type: Type.INTEGER },
                     pickIntent: { type: Type.STRING },
@@ -922,6 +932,25 @@ export async function advanceTasteInterview(
 
     const parsed = JSON.parse(response.text ?? "{}") as Record<string, any>;
     const isComplete = mustComplete || (canComplete && Boolean(parsed.isComplete));
+    const intent = interview.currentQuestion.pickIntent === "negative" ? "negative" : "positive";
+    const label = String(
+      parsed.exampleLabel || (intent === "negative" ? `Q${turnCount}: Avoid / Skip` : `Q${turnCount}: Liked Example`)
+    )
+      .trim()
+      .slice(0, 48);
+
+    // Append chosen photo/carousel examples directly into the live rubric (same post can be chosen across multiple questions!)
+    const newExamples: RubricExample[] = pickedPosts.map((p) => ({
+      postId: p.id,
+      authorUsername: p.authorUsername || p.sourceRef,
+      imageUrl: getBestPostImageUrl(p),
+      permalink: p.permalink,
+      label,
+      intent,
+      addedAt: now,
+    }));
+    const existingExamples = Array.isArray(interview.rubricExamples) ? interview.rubricExamples : [];
+    const rubricExamples = [...existingExamples, ...newExamples].slice(-24);
 
     const nextInterview: TasteInterviewState = {
       status: isComplete ? "complete" : "in_progress",
@@ -930,14 +959,15 @@ export async function advanceTasteInterview(
       turns: updatedTurns,
       currentQuestion: isComplete
         ? null
-        : normalizeQuestion(parsed.nextQuestion, turnCount + 1, hasVisualPool),
+        : normalizeQuestion(parsed.nextQuestion, turnCount + 1, hasImagePosts),
       draftRubric: String(parsed.draftRubric ?? interview.draftRubric).trim().slice(0, 1500),
       draftSummary: String(parsed.draftSummary ?? interview.draftSummary).trim(),
+      rubricExamples,
       lastLearnedNote: String(parsed.learnedNote ?? "Updated rubric with your input.").trim(),
       completionMessage: isComplete
         ? String(
             parsed.completionMessage ??
-              "Ace's Relevance Grading Rubric is now complete and calibrated to your visual picks and priorities. Apply it to re-grade your queue!"
+              "Your Relevance Grading Rubric is now optimal and calibrated to your visual examples and choices. Apply it to re-grade your queue!"
           ).trim()
         : "",
     };

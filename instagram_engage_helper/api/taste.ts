@@ -30,7 +30,7 @@ export async function POST(request: Request): Promise<Response> {
       force?: boolean;
       limit?: number;
       answerText?: string;
-      selectedChoice?: "A" | "B" | "BOTH" | "NEITHER" | "";
+      selectedChoice?: string;
       selectedPostIds?: string[];
     };
     const store = createStore(config);
@@ -92,6 +92,7 @@ export async function POST(request: Request): Promise<Response> {
         ...settings,
         relevanceCriteria: iv.draftRubric.slice(0, 1500),
         tasteSummary: iv.draftSummary || settings.tasteSummary || "",
+        rubricExamples: iv.rubricExamples?.length ? iv.rubricExamples : settings.rubricExamples ?? [],
         tastePickIds: positivePicks.length > 0 ? positivePicks : settings.tastePickIds,
         tasteUpdatedAt: now,
         updatedAt: now,

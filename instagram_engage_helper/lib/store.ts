@@ -151,7 +151,17 @@ export interface QueuedPost {
   totalScore?: number | null;
 }
 
-export type TasteQuestionType = "select_posts" | "ab_choice" | "open";
+export type TasteQuestionType = "select_posts" | "multiple_choice" | "ab_choice" | "open";
+
+export interface RubricExample {
+  postId: string;
+  authorUsername: string;
+  imageUrl: string;
+  permalink: string;
+  label: string;
+  intent: "positive" | "negative";
+  addedAt: string;
+}
 
 export interface TasteInterviewQuestion {
   id: string;
@@ -159,6 +169,7 @@ export interface TasteInterviewQuestion {
   type: TasteQuestionType;
   prompt: string;
   helperText: string;
+  options?: string[];
   optionA?: string;
   optionB?: string;
   minPicks?: number;
@@ -169,7 +180,7 @@ export interface TasteInterviewQuestion {
 export interface TasteInterviewTurn {
   question: TasteInterviewQuestion;
   answerText: string;
-  selectedChoice?: "A" | "B" | "BOTH" | "NEITHER" | "";
+  selectedChoice?: string;
   selectedPostIds: string[];
   imagesAnalyzed: number;
   answeredAt: string;
@@ -183,6 +194,7 @@ export interface TasteInterviewState {
   currentQuestion: TasteInterviewQuestion | null;
   draftRubric: string;
   draftSummary: string;
+  rubricExamples: RubricExample[];
   lastLearnedNote: string;
   completionMessage: string;
 }
@@ -192,6 +204,7 @@ export interface EngageSettings {
   updatedAt: string;
   tastePickIds?: string[];
   tasteSummary?: string;
+  rubricExamples?: RubricExample[];
   tasteUpdatedAt?: string;
   tasteInterview?: TasteInterviewState | null;
 }
@@ -326,6 +339,7 @@ export class UpstashEngageStore implements EngageStore {
       return {
         tastePickIds: [],
         tasteSummary: "",
+        rubricExamples: [],
         tasteUpdatedAt: "",
         tasteInterview: null,
         ...saved,
@@ -336,6 +350,7 @@ export class UpstashEngageStore implements EngageStore {
       updatedAt: "",
       tastePickIds: [],
       tasteSummary: "",
+      rubricExamples: [],
       tasteUpdatedAt: "",
       tasteInterview: null,
     };
@@ -355,6 +370,7 @@ export class MemoryEngageStore implements EngageStore {
     updatedAt: "",
     tastePickIds: [],
     tasteSummary: "",
+    rubricExamples: [],
     tasteUpdatedAt: "",
     tasteInterview: null,
   };
