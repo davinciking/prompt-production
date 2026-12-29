@@ -174,3 +174,23 @@ test("computePostScores calculates uncapped weighted interactionScore and combin
   assert.equal(res.interactionScore, 400);
   assert.equal(res.totalScore, 492);
 });
+
+test("rejected posts are permanently excluded from dashboard state and not re-added", async () => {
+  const store = new MemoryEngageStore();
+  const config = loadConfig();
+  const url = "https://www.instagram.com/p/rejectme123/";
+  const pid = await addManualPost(store, url, "spammer", "Buy crypto");
+
+  const post = (await store.getPost(pid))!;
+  post.status = "rejected";
+  await store.savePost(post);
+
+  // Attempting to re-add the same post should not resurrect it
+  await addManualPost(store, url, "spammer", "Buy crypto");
+
+  const state = await buildDashboardState(store, config);
+  assert.equal(state.posts.length, 0);
+  assert.equal(state.stats.pending, 0);
+  const stored = await store.getPost(pid);
+  assert.equal(stored?.status, "rejected");
+});

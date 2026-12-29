@@ -294,18 +294,20 @@ export async function fetchAccountPosts(
     acc.lastFetchedAt = now;
     acc.lastError = isPersonal ? "Personal/private account (use Quick-Check link)" : msg.slice(0, 200);
     await store.saveAccount(acc);
-    return { username: u, newPosts: 0, isBusinessCreator: false, error: msg };
+    return { username: u, newPosts: 0, newPostIds: [] as string[], isBusinessCreator: false, error: msg };
   }
 
   const bd = res.data?.business_discovery ?? {};
   const mediaList: any[] = bd?.media?.data ?? [];
   let newPosts = 0;
+  const newPostIds: string[] = [];
 
   for (const m of mediaList) {
     if (!m?.id || !m?.permalink) continue;
     const { mediaUrl, thumbnailUrl, childMediaUrls } = extractPreviewUrls(m);
+    const id = String(m.id);
     const inserted = await upsertPost(store, {
-      id: String(m.id),
+      id,
       sourceType: relationship as PostSourceType,
       sourceRef: u,
       authorUsername: u,
@@ -319,7 +321,10 @@ export async function fetchAccountPosts(
       likeCount: typeof m.like_count === "number" ? m.like_count : null,
       commentsCount: typeof m.comments_count === "number" ? m.comments_count : null,
     });
-    if (inserted) newPosts += 1;
+    if (inserted) {
+      newPosts += 1;
+      newPostIds.push(id);
+    }
   }
 
   acc.isBusinessCreator = true;
@@ -328,7 +333,7 @@ export async function fetchAccountPosts(
   acc.lastError = "";
   await store.saveAccount(acc);
 
-  return { username: u, newPosts, isBusinessCreator: true, error: "" };
+  return { username: u, newPosts, newPostIds, isBusinessCreator: true, error: "" };
 }
 
 export async function fetchHashtagPosts(
@@ -452,10 +457,12 @@ export async function fetchAccountsBatch(
   const batch = accounts.slice(0, maxAccounts);
   const results = [];
   let totalNewPosts = 0;
+  const newPostIds: string[] = [];
   for (const acc of batch) {
     const res = await fetchAccountPosts(store, config, acc.username, acc.relationship, perAccount);
     results.push(res);
     totalNewPosts += res.newPosts;
+    newPostIds.push(...res.newPostIds);
   }
   const remainingUnfetched = accounts
     .slice(batch.length)
@@ -464,6 +471,7 @@ export async function fetchAccountsBatch(
   return {
     fetchedAccounts: results.length,
     totalNewPosts,
+    newPostIds,
     remainingUnfetched,
     results,
   };

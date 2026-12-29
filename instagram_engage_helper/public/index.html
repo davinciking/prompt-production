@@ -67,6 +67,8 @@
     .btn-primary:hover { background: #facc15; border-color: #facc15; }
     .btn-done { color: var(--green); border-color: rgba(34, 197, 94, 0.35); }
     .btn-done:hover { background: rgba(34, 197, 94, 0.12); }
+    .btn-reject { color: #f87171; border-color: rgba(248, 113, 113, 0.35); }
+    .btn-reject:hover { background: rgba(248, 113, 113, 0.14); border-color: #f87171; }
     .btn-skip { color: var(--muted); }
     .btn-sm { padding: 5px 10px; font-size: 12px; }
 
@@ -244,6 +246,29 @@
     .card.taste-picked {
       border-color: var(--gold);
       box-shadow: 0 0 0 1px var(--gold), 0 8px 24px rgba(234, 179, 8, 0.16);
+    }
+    .card.newly-fetched {
+      border-color: var(--green);
+      box-shadow: 0 0 0 1px var(--green), 0 8px 24px rgba(34, 197, 94, 0.18);
+    }
+    .new-fetched-banner {
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #86efac;
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .b-new {
+      background: rgba(34, 197, 94, 0.92);
+      color: #052e16;
+      border-color: var(--green);
     }
     .taste-studio-panel {
       background: var(--panel);
@@ -446,7 +471,7 @@
         <button id="btnRefresh" class="btn-primary" onclick="refreshFeed()">↻ Refresh Feed</button>
         <button id="btnGradeAll" onclick="gradeAll()">🎯 Grade Relevance</button>
         <button id="btnDraftAll" onclick="draftAll()">✨ Draft AI Comments</button>
-        <button onclick="toggleRelevanceDrawer()">⚙️ Ace's Interests</button>
+        <button id="btnAceTaste" onclick="toggleTasteMode()">🎨 Ace's Taste</button>
         <button onclick="toggleDrawer()">+ Watchlist / Hashtags</button>
         <button id="btnLock" style="display:none;" onclick="logoutKey()" title="Lock this device">🔒</button>
       </div>
@@ -466,22 +491,6 @@
     <div id="backupNoticeBanner" class="banner" style="display:none; justify-content:space-between; align-items:center; gap:10px;">
       <span id="backupNoticeText"></span>
       <button class="btn-sm" onclick="hideBackupNotice()">Dismiss</button>
-    </div>
-
-    <div id="relevanceDrawer" class="drawer">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-        <div>
-          <strong>🎯 What Ace Is Looking to Comment On</strong>
-          <div style="font-size:12px; color:var(--muted);">Posts inside every discovery channel tab are graded 0–100 by AI against this description and sorted highest first.</div>
-        </div>
-      </div>
-      <div class="form-row">
-        <textarea id="relevanceCriteriaInput" rows="3" style="width:100%; resize:vertical;" placeholder="Describe what Ace cares about (e.g. sports tunnel fits, menswear, fit checks, sneakers)..."></textarea>
-      </div>
-      <div class="form-row" style="margin-bottom:0;">
-        <button id="btnSaveCriteria" class="btn-primary" onclick="saveRelevanceCriteria(false)">Save &amp; Re-Grade Queue</button>
-        <button onclick="saveRelevanceCriteria(true)">Reset to Default</button>
-      </div>
     </div>
 
     <div id="manageDrawer" class="drawer">
@@ -529,11 +538,32 @@
     <div id="sortBar" class="sort-bar" style="display:none;"></div>
 
     <div id="tasteStudioPanel" class="taste-studio-panel">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px; padding-bottom:14px; border-bottom:1px solid var(--border); margin-bottom:14px;">
+        <div>
+          <div style="font-size:18px; font-weight:700;">🎨 Ace's Taste &amp; Grading Criteria</div>
+          <div style="font-size:13px; color:var(--muted); margin-top:2px;">
+            Customize Ace's taste either by editing the written criteria below or by selecting reference posts from accounts Ace follows so Gemini extracts the visual DNA automatically.
+          </div>
+        </div>
+        <button onclick="toggleTasteMode(false)">← Back to Comment Queue</button>
+      </div>
+
+      <div style="margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid var(--border);">
+        <div style="font-size:13px; font-weight:700; margin-bottom:6px;">1. Written Relevance Criteria (Editable)</div>
+        <div class="form-row">
+          <textarea id="relevanceCriteriaInput" rows="3" style="width:100%; resize:vertical;" placeholder="Describe what Ace cares about (e.g. sports tunnel fits, menswear, fit checks, sneakers)..."></textarea>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <button id="btnSaveCriteria" class="btn-primary" onclick="saveRelevanceCriteria(false)">Save &amp; Re-Grade Queue</button>
+          <button onclick="saveRelevanceCriteria(true)">Reset to Default</button>
+        </div>
+      </div>
+
       <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px;">
         <div>
-          <div style="font-size:16px; font-weight:700;">🎨 Ace's Visual Taste Studio</div>
-          <div style="font-size:13px; color:var(--muted); margin-top:2px;">
-            Select up to 12 posts below that look cool to Ace. Gemini will inspect their <strong>actual visuals + captions</strong> to craft a new taste rubric and re-grade every discovery channel.
+          <div style="font-size:14px; font-weight:700;">2. Visual Taste Studio (Select up to 12 Reference Posts)</div>
+          <div style="font-size:12px; color:var(--muted); margin-top:2px;">
+            Gemini inspects the <strong>actual visuals + captions</strong> of your selected posts to generate a fresh rubric and re-grade every discovery channel.
           </div>
         </div>
         <div class="actions">
@@ -546,6 +576,8 @@
       <div id="tasteSummaryBox" class="taste-summary-box" style="display:none;"></div>
       <div id="tasteFilterRow" class="taste-filter-row"></div>
     </div>
+
+    <div id="newlyFetchedBanner" class="new-fetched-banner" style="display:none;"></div>
 
     <div id="quickPastePanel" class="drawer" style="margin-bottom:16px;">
       <div style="font-weight:700; margin-bottom:8px;">Quick Paste Any Instagram Post or Reel URL</div>
@@ -568,9 +600,11 @@
     const KEY_STORAGE = 'ace_engage_admin_key';
     let STATE = null;
     let ACTIVE_TAB = 'all';
+    let TASTE_MODE = false;
     let SORT_BY = 'total'; // total | relevance | interaction
     let TASTE_FILTER = 'following_followers';
     let TASTE_PICKS = new Set();
+    let NEWLY_FETCHED_IDS = new Set();
 
     const LIKE_WEIGHT = 1;
     const COMMENT_WEIGHT = 5;
@@ -732,12 +766,17 @@
       document.getElementById('manageDrawer').classList.toggle('open');
     }
 
-    function toggleRelevanceDrawer() {
-      const el = document.getElementById('relevanceDrawer');
-      el.classList.toggle('open');
-      if (el.classList.contains('open') && STATE?.settings?.relevanceCriteria) {
+    function toggleTasteMode(forceVal = null) {
+      TASTE_MODE = forceVal !== null ? Boolean(forceVal) : !TASTE_MODE;
+      if (TASTE_MODE && STATE?.settings?.relevanceCriteria) {
         document.getElementById('relevanceCriteriaInput').value = STATE.settings.relevanceCriteria;
       }
+      render();
+    }
+
+    function clearNewlyFetchedHighlight() {
+      NEWLY_FETCHED_IDS.clear();
+      render();
     }
 
     async function gradeAll(forceParam = null) {
@@ -818,9 +857,17 @@
           showToast(data.error || 'Import failed');
         } else {
           const rem = data.batchResult?.remainingUnfetched ?? 0;
+          const newIds = data.batchResult?.newPostIds || [];
+          if (newIds.length > 0) {
+            NEWLY_FETCHED_IDS = new Set(newIds);
+            if (TASTE_MODE && TASTE_FILTER === 'selected') TASTE_FILTER = 'following_followers';
+          }
           showToast(`Imported ${data.addedAccounts} new (${data.parsedCount} total) · Fetched ${data.batchResult?.totalNewPosts ?? 0} posts${rem > 0 ? ` (${rem} accounts queued for next batch)` : ''}`);
         }
         render();
+        if ((data.batchResult?.newPostIds || []).length > 0 && TASTE_MODE) {
+          setTimeout(() => document.getElementById('newlyFetchedBanner')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+        }
       } catch (e) {
         showToast('Import error: ' + e.message);
       } finally {
@@ -889,8 +936,16 @@
         const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'fetch_more_following' }) });
         if (data.state) STATE = data.state;
         const b = data.batchResult || {};
+        const newIds = b.newPostIds || [];
+        if (newIds.length > 0) {
+          NEWLY_FETCHED_IDS = new Set(newIds);
+          if (TASTE_FILTER === 'selected' || TASTE_FILTER === 'follower') TASTE_FILTER = 'following_followers';
+        }
         showToast(`Fetched ${b.totalNewPosts ?? 0} new posts from ${b.fetchedAccounts ?? 0} followed accounts${b.remainingUnfetched ? ` (${b.remainingUnfetched} remaining)` : ''}`);
         render();
+        if (newIds.length > 0) {
+          setTimeout(() => document.getElementById('newlyFetchedBanner')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+        }
       } catch (e) {
         showToast(e.message);
       } finally {
@@ -1087,7 +1142,14 @@
         body: JSON.stringify({ postId, status, postedComment }),
       });
       if (data.state) STATE = data.state;
-      showToast(status === 'done' ? 'Marked Done ✓ (synced)' : (status === 'skipped' ? 'Skipped' : 'Restored'));
+      if (status === 'rejected') {
+        TASTE_PICKS.delete(postId);
+        NEWLY_FETCHED_IDS.delete(postId);
+      }
+      const msg = status === 'done'
+        ? 'Marked Done ✓ (synced)'
+        : (status === 'rejected' ? 'Post permanently rejected ✕' : (status === 'skipped' ? 'Skipped' : 'Restored'));
+      showToast(msg);
       render();
     }
 
@@ -1137,6 +1199,12 @@
         }).join('');
       }
 
+      const btnTaste = document.getElementById('btnAceTaste');
+      if (btnTaste) {
+        btnTaste.classList.toggle('btn-primary', TASTE_MODE);
+        btnTaste.textContent = TASTE_MODE ? '← Back to Queue' : `🎨 Ace's Taste (${TASTE_PICKS.size})`;
+      }
+
       const pending = STATE.posts.filter(p => p.status === 'pending');
       const done = STATE.posts.filter(p => p.status === 'done');
       const tabs = [
@@ -1146,19 +1214,20 @@
         { id: 'non_follower', label: 'Non-Followers', count: pending.filter(p => p.sourceType === 'non_follower').length },
         { id: 'hashtag', label: 'Hashtags', count: pending.filter(p => p.sourceType === 'hashtag').length },
         { id: 'manual', label: 'Quick Paste', count: pending.filter(p => p.sourceType === 'manual').length },
-        { id: 'taste', label: '🎨 Taste Studio', count: TASTE_PICKS.size },
         { id: 'done', label: 'Done Log', count: done.length },
       ];
-      document.getElementById('tabsBar').innerHTML = tabs.map(t => `
+      const tabsBar = document.getElementById('tabsBar');
+      tabsBar.style.display = TASTE_MODE ? 'none' : 'flex';
+      tabsBar.innerHTML = tabs.map(t => `
         <button class="tab ${ACTIVE_TAB === t.id ? 'active' : ''}" onclick="ACTIVE_TAB='${t.id}'; render();">
           ${t.label}<span class="count-pill">${t.count}</span>
         </button>
       `).join('');
 
-      document.getElementById('quickPastePanel').classList.toggle('open', ACTIVE_TAB === 'manual');
-      document.getElementById('tasteStudioPanel').classList.toggle('open', ACTIVE_TAB === 'taste');
+      document.getElementById('quickPastePanel').classList.toggle('open', !TASTE_MODE && ACTIVE_TAB === 'manual');
+      document.getElementById('tasteStudioPanel').classList.toggle('open', TASTE_MODE);
 
-      if (ACTIVE_TAB === 'taste') {
+      if (TASTE_MODE) {
         const countEl = document.getElementById('tastePickCount');
         if (countEl) countEl.textContent = TASTE_PICKS.size;
         const summaryBox = document.getElementById('tasteSummaryBox');
@@ -1180,8 +1249,8 @@
         `).join('');
       }
 
-      let list = ACTIVE_TAB === 'done' ? done : (ACTIVE_TAB === 'taste' ? STATE.posts : pending);
-      if (ACTIVE_TAB === 'taste') {
+      let list = TASTE_MODE ? STATE.posts : (ACTIVE_TAB === 'done' ? done : pending);
+      if (TASTE_MODE) {
         if (TASTE_FILTER === 'following_followers') {
           list = list.filter(p => p.sourceType === 'following' || p.sourceType === 'follower');
         } else if (TASTE_FILTER === 'following') {
@@ -1191,8 +1260,11 @@
         } else if (TASTE_FILTER === 'selected') {
           list = list.filter(p => TASTE_PICKS.has(p.id));
         }
-        // Put selected picks first, then newest
+        // Pin newly fetched posts FIRST at the very top so you never have to scroll to find them, then selected picks, then newest
         list = [...list].sort((a, b) => {
+          const na = NEWLY_FETCHED_IDS.has(a.id) ? 1 : 0;
+          const nb = NEWLY_FETCHED_IDS.has(b.id) ? 1 : 0;
+          if (na !== nb) return nb - na;
           const pa = TASTE_PICKS.has(a.id) ? 1 : 0;
           const pb = TASTE_PICKS.has(b.id) ? 1 : 0;
           if (pa !== pb) return pb - pa;
@@ -1201,8 +1273,21 @@
       } else if (!['all', 'done'].includes(ACTIVE_TAB)) {
         list = list.filter(p => p.sourceType === ACTIVE_TAB);
       }
+
+      const newlyVisibleCount = TASTE_MODE ? list.filter(p => NEWLY_FETCHED_IDS.has(p.id)).length : 0;
+      const newBanner = document.getElementById('newlyFetchedBanner');
+      if (TASTE_MODE && newlyVisibleCount > 0) {
+        newBanner.style.display = 'flex';
+        newBanner.innerHTML = `
+          <span>✨ <strong>${newlyVisibleCount} newly fetched post${newlyVisibleCount === 1 ? '' : 's'}</strong> pinned at the top below (outlined in green).</span>
+          <button class="btn-sm" onclick="clearNewlyFetchedHighlight()">Clear "New" Highlight</button>
+        `;
+      } else {
+        newBanner.style.display = 'none';
+      }
+
       const sortBar = document.getElementById('sortBar');
-      if (!['done', 'taste'].includes(ACTIVE_TAB)) {
+      if (!TASTE_MODE && ACTIVE_TAB !== 'done') {
         sortBar.style.display = 'flex';
         const sortOpts = [
           { id: 'total', label: '⭐ Total Score (Relevance + Interactions)' },
@@ -1247,6 +1332,7 @@
         const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
         const badgeLabel = { follower: 'Follower', following: 'Following', non_follower: 'Non-Follower', hashtag: p.sourceRef, manual: 'Quick Paste' }[p.sourceType] || p.sourceType;
         const isTastePicked = TASTE_PICKS.has(p.id);
+        const isNewlyFetched = TASTE_MODE && NEWLY_FETCHED_IDS.has(p.id);
         const hasScore = typeof p.relevanceScore === 'number';
         const scoreCls = hasScore ? (p.relevanceScore >= 75 ? 'b-score-high' : (p.relevanceScore >= 45 ? 'b-score-mid' : 'b-score-low')) : 'b-score-low';
         const sc = getPostScores(p);
@@ -1268,7 +1354,7 @@
         }
 
         return `
-          <div class="card ${ACTIVE_TAB === 'taste' && isTastePicked ? 'taste-picked' : ''}">
+          <div class="card ${TASTE_MODE && isTastePicked ? 'taste-picked' : (isNewlyFetched ? 'newly-fetched' : '')}">
             <div class="card-media ${useEmbedByDefault ? 'is-embed' : ''}">
               ${imgSrc
                 ? `<img src="${escapeHtml(imgSrc)}" alt="Post preview" loading="lazy" onerror='onImgError(this, ${JSON.stringify(p.permalink)})' />
@@ -1281,7 +1367,7 @@
               ${!useEmbedByDefault ? `
                 <div class="badge-row">
                   <span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(badgeLabel)}</span>
-                  <span class="badge">${escapeHtml(p.mediaType)}</span>
+                  <span class="badge ${isNewlyFetched ? 'b-new' : ''}">${isNewlyFetched ? '✨ NEW' : escapeHtml(p.mediaType)}</span>
                 </div>
               ` : ''}
             </div>
@@ -1333,12 +1419,13 @@
               ${mediaFlagHtml}
               <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
 
-              ${ACTIVE_TAB === 'taste' ? `
+              ${TASTE_MODE ? `
                 <div class="card-footer" style="margin-top:auto;">
                   <button class="${isTastePicked ? 'btn-primary' : ''}" style="flex:1; justify-content:center;" onclick='toggleTastePick(${JSON.stringify(p.id)})'>
                     ${isTastePicked ? '★ Selected for Ace\'s Taste' : '☆ Select for Ace\'s Taste'}
                   </button>
                   <a class="btn" href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open ↗</a>
+                  <button class="btn-reject" onclick='setStatus(${JSON.stringify(p.id)}, "rejected")' title="Permanently reject from comment queue">✕</button>
                 </div>
               ` : `
                 ${drafts.length ? `
@@ -1363,7 +1450,7 @@
                   </button>
                   ${p.status === 'pending' ? `
                     <button class="btn-done" onclick='setStatus(${JSON.stringify(p.id)}, "done")'>✓ Done</button>
-                    <button class="btn-skip" onclick='setStatus(${JSON.stringify(p.id)}, "skipped")'>Skip</button>
+                    <button class="btn-reject" onclick='setStatus(${JSON.stringify(p.id)}, "rejected")' title="Permanently remove from comment queue">✕ Reject</button>
                   ` : `
                     <button class="btn-skip" onclick='setStatus(${JSON.stringify(p.id)}, "pending")'>Restore</button>
                   `}
