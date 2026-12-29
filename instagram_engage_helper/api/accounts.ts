@@ -1,4 +1,5 @@
 import { loadConfig } from "../lib/config.js";
+import { scorePostsRelevance } from "../lib/gemini.js";
 import { addWatchedAccount, cleanUsername, fetchAccountPosts } from "../lib/instagram.js";
 import { isAuthorized, unauthorizedResponse } from "../lib/security.js";
 import { buildDashboardState, createStore, type Relationship } from "../lib/store.js";
@@ -24,6 +25,9 @@ export async function POST(request: Request): Promise<Response> {
     const store = createStore(config);
     await addWatchedAccount(store, username, relationship, "manual", note);
     const fetchResult = await fetchAccountPosts(store, config, username, relationship, 5);
+    if (config.geminiApiKey && fetchResult.newPosts > 0) {
+      await scorePostsRelevance(store, config, { force: false, limit: 15 });
+    }
     const state = await buildDashboardState(store, config);
     return Response.json({ ok: true, fetch: fetchResult, state });
   } catch (err) {

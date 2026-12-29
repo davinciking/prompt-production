@@ -33,7 +33,7 @@ In **Project Settings → Environment Variables**, add:
 | `IG_API_VERSION` | Yes | `v26.0` |
 | `ADMIN_API_KEY` | Recommended | Any private passphrase you choose (entered once per device in the UI) |
 | `GEMINI_API_KEY` | Optional | Google AI Studio key to enable 1-click Ace-voice comment drafts |
-| `GEMINI_MODEL` | Optional | `gemini-2.5-flash` (default) |
+| `GEMINI_MODEL` | Optional | `gemini-3.5-flash-lite` (default) |
 
 Click **Deploy**, open your Vercel URL on Mac or iPhone (tip: tap **Share → Add to Home Screen** on iPhone so it acts like a native app!), enter your `ADMIN_API_KEY`, and tap **Refresh Feed**.
 

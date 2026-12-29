@@ -214,6 +214,22 @@
     .b-non_follower { color: var(--blue); }
     .b-hashtag { color: var(--purple); }
     .b-manual { color: var(--gold); }
+    .b-score-high { color: var(--green); border-color: rgba(34, 197, 94, 0.45); }
+    .b-score-mid { color: var(--gold); border-color: rgba(234, 179, 8, 0.45); }
+    .b-score-low { color: var(--muted); }
+
+    .rel-reason {
+      font-size: 11px;
+      color: var(--muted);
+      background: #101217;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .rel-reason strong { color: var(--text); }
 
     .card-body { padding: 13px 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
     .meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
@@ -286,7 +302,9 @@
       </div>
       <div class="actions">
         <button id="btnRefresh" class="btn-primary" onclick="refreshFeed()">↻ Refresh Feed</button>
+        <button id="btnGradeAll" onclick="gradeAll(false)">🎯 Grade Relevance</button>
         <button id="btnDraftAll" onclick="draftAll()">✨ Draft AI Comments</button>
+        <button onclick="toggleRelevanceDrawer()">⚙️ Ace's Interests</button>
         <button onclick="toggleDrawer()">+ Watchlist / Hashtags</button>
         <button id="btnLock" style="display:none;" onclick="logoutKey()" title="Lock this device">🔒</button>
       </div>
@@ -301,6 +319,22 @@
 
     <div id="geminiBanner" class="banner">
       💡 <strong>AI Drafts Optional:</strong> Set <code>GEMINI_API_KEY</code> in your Vercel Project Environment Variables to unlock 1-click Ace-voice comment drafts. You can still write personal comments and use <strong>Copy &amp; Open Post</strong> right now.
+    </div>
+
+    <div id="relevanceDrawer" class="drawer">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <div>
+          <strong>🎯 What Ace Is Looking to Comment On</strong>
+          <div style="font-size:12px; color:var(--muted);">Posts inside every discovery channel tab are graded 0–100 by AI against this description and sorted highest first.</div>
+        </div>
+      </div>
+      <div class="form-row">
+        <textarea id="relevanceCriteriaInput" rows="3" style="width:100%; resize:vertical;" placeholder="Describe what Ace cares about (e.g. sports tunnel fits, menswear, fit checks, sneakers)..."></textarea>
+      </div>
+      <div class="form-row" style="margin-bottom:0;">
+        <button id="btnSaveCriteria" class="btn-primary" onclick="saveRelevanceCriteria(false)">Save &amp; Re-Grade Queue</button>
+        <button onclick="saveRelevanceCriteria(true)">Reset to Default</button>
+      </div>
     </div>
 
     <div id="manageDrawer" class="drawer">
@@ -435,6 +469,58 @@
 
     function toggleDrawer() {
       document.getElementById('manageDrawer').classList.toggle('open');
+    }
+
+    function toggleRelevanceDrawer() {
+      const el = document.getElementById('relevanceDrawer');
+      el.classList.toggle('open');
+      if (el.classList.contains('open') && STATE?.settings?.relevanceCriteria) {
+        document.getElementById('relevanceCriteriaInput').value = STATE.settings.relevanceCriteria;
+      }
+    }
+
+    async function gradeAll(force = false) {
+      const btn = document.getElementById('btnGradeAll');
+      btn.disabled = true;
+      btn.textContent = '🎯 Grading…';
+      try {
+        const data = await apiFetch('/api/score', { method: 'POST', body: JSON.stringify({ force, limit: 80 }) });
+        if (data.state) STATE = data.state;
+        if (data.result?.error) showToast(data.result.error);
+        else showToast(`Graded ${data.result?.scored ?? 0} post${data.result?.scored === 1 ? '' : 's'} by relevance`);
+        render();
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🎯 Grade Relevance';
+      }
+    }
+
+    async function saveRelevanceCriteria(resetDefault = false) {
+      const btn = document.getElementById('btnSaveCriteria');
+      const criteria = document.getElementById('relevanceCriteriaInput').value.trim();
+      btn.disabled = true;
+      btn.textContent = 'Saving & Re-Grading…';
+      try {
+        const data = await apiFetch('/api/settings', {
+          method: 'POST',
+          body: JSON.stringify({ relevanceCriteria: criteria, resetDefault, regrade: true }),
+        });
+        if (data.state) STATE = data.state;
+        if (STATE?.settings?.relevanceCriteria) {
+          document.getElementById('relevanceCriteriaInput').value = STATE.settings.relevanceCriteria;
+        }
+        const n = data.scoreResult?.scored ?? 0;
+        if (data.scoreResult?.error) showToast('Saved criteria (grading error: ' + data.scoreResult.error + ')');
+        else showToast(`Saved! Re-graded ${n} post${n === 1 ? '' : 's'} in order of relevance`);
+        render();
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Save & Re-Grade Queue';
+      }
     }
 
     async function loadState() {
@@ -613,6 +699,10 @@
 
       document.getElementById('geminiBanner').classList.toggle('show', !STATE.config.hasGeminiKey);
       document.getElementById('btnLock').style.display = STATE.config.authRequired ? 'inline-flex' : 'none';
+      const critEl = document.getElementById('relevanceCriteriaInput');
+      if (critEl && !critEl.value && STATE.settings?.relevanceCriteria) {
+        critEl.value = STATE.settings.relevanceCriteria;
+      }
 
       document.getElementById('hashtagList').innerHTML = STATE.hashtags.map(h => `
         <span class="chip">#${escapeHtml(h.tag)}
@@ -660,6 +750,14 @@
       if (!['all', 'done'].includes(ACTIVE_TAB)) {
         list = list.filter(p => p.sourceType === ACTIVE_TAB);
       }
+      if (ACTIVE_TAB !== 'done') {
+        list = [...list].sort((a, b) => {
+          const ra = typeof a.relevanceScore === 'number' ? a.relevanceScore : -1;
+          const rb = typeof b.relevanceScore === 'number' ? b.relevanceScore : -1;
+          if (ra !== rb) return rb - ra;
+          return (b.timestamp || b.fetchedAt || '').localeCompare(a.timestamp || a.fetchedAt || '');
+        });
+      }
 
       const grid = document.getElementById('feedGrid');
       if (!list.length) {
@@ -675,6 +773,9 @@
         const initialText = p.postedComment || (drafts[0] ? drafts[0].text : '');
         const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
         const badgeLabel = { follower: 'Follower', non_follower: 'Non-Follower', hashtag: p.sourceRef, manual: 'Quick Paste' }[p.sourceType] || p.sourceType;
+        const hasScore = typeof p.relevanceScore === 'number';
+        const scoreCls = hasScore ? (p.relevanceScore >= 75 ? 'b-score-high' : (p.relevanceScore >= 45 ? 'b-score-mid' : 'b-score-low')) : 'b-score-low';
+        const scoreBadge = hasScore ? `🎯 ${p.relevanceScore}/100` : p.mediaType;
 
         return `
           <div class="card">
@@ -685,7 +786,7 @@
               }
               <div class="badge-row">
                 <span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(badgeLabel)}</span>
-                <span class="badge">${escapeHtml(p.mediaType)}</span>
+                <span class="badge ${scoreCls}" title="${escapeHtml(p.relevanceReason || 'Not graded yet')}">${escapeHtml(scoreBadge)}</span>
               </div>
             </div>
             <div class="card-body">
@@ -693,6 +794,12 @@
                 <span class="handle">${escapeHtml(handleLabel)}</span>
                 <span>${timeAgo(p.timestamp)} ${p.likeCount != null ? `· ♥ ${p.likeCount}` : ''} ${p.commentsCount != null ? `· 💬 ${p.commentsCount}` : ''}</span>
               </div>
+              ${hasScore && p.relevanceReason ? `
+                <div class="rel-reason">
+                  <span>🎯 <strong>${p.relevanceScore}</strong></span>
+                  <span>${escapeHtml(p.relevanceReason)}</span>
+                </div>
+              ` : ''}
               <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
 
               ${drafts.length ? `

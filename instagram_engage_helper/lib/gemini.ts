@@ -154,3 +154,133 @@ export async function draftPendingPosts(store: EngageStore, config: AppConfig, l
   }
   return { ok: true, drafted, results };
 }
+
+const ACE_RELEVANCE_SYSTEM_INSTRUCTION = `You are a relevance curator for Ace (@doctoraceboogie), a 31-year-old streetwear curator, menswear archivist, and sports/culture commentator.
+
+Your job is to grade a batch of Instagram posts from 0 to 100 based on how relevant and high-value they are for Ace to leave a comment on, using the user's custom relevance criteria.
+
+SCORING RUBRIC:
+- 85-100: Dead-center bullseye for the criteria (specific fit check, sneakers, sports tunnel style, heavyweight/craft menswear, strong cultural/style hook Ace can add real insight to).
+- 60-84: Solidly relevant topic or adjacent style/sports/culture post worth engaging with.
+- 30-59: Loosely related, generic promo, or thin caption with limited comment hooks.
+- 0-29: Off-topic, spam, unrelated language/promo, or low-value generic hashtag stuffing.
+
+Return ONLY a valid JSON array with one object per input post:
+  { "id": "<exact post id>", "score": <integer 0-100>, "reason": "<short 4-10 word reason>" }`;
+
+export async function scorePostsRelevance(
+  store: EngageStore,
+  config: AppConfig,
+  options: { force?: boolean; limit?: number; postIds?: string[] } = {}
+): Promise<{ ok: boolean; scored: number; criteria: string; error?: string }> {
+  const settings = await store.getSettings();
+  const criteria = settings.relevanceCriteria;
+
+  if (!config.geminiApiKey) {
+    return {
+      ok: false,
+      scored: 0,
+      criteria,
+      error: "GEMINI_API_KEY is not set in Vercel environment variables.",
+    };
+  }
+
+  const force = Boolean(options.force);
+  const limit = Math.min(120, Math.max(1, options.limit ?? 60));
+  const idFilter = options.postIds ? new Set(options.postIds) : null;
+
+  const allPosts = await store.listPosts();
+  const targets = allPosts
+    .filter((p) => {
+      if (p.status !== "pending") return false;
+      if (idFilter && !idFilter.has(p.id)) return false;
+      if (!force && typeof p.relevanceScore === "number") return false;
+      return true;
+    })
+    .sort((a, b) => (b.timestamp || b.fetchedAt).localeCompare(a.timestamp || a.fetchedAt))
+    .slice(0, limit);
+
+  if (targets.length === 0) {
+    return { ok: true, scored: 0, criteria };
+  }
+
+  const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+  const batchSize = 20;
+  let scored = 0;
+  const now = new Date().toISOString();
+
+  for (let i = 0; i < targets.length; i += batchSize) {
+    const batch = targets.slice(i, i + batchSize);
+    const byId = new Map(batch.map((p) => [p.id, p]));
+
+    const compactList = batch.map((p) => ({
+      id: p.id,
+      channel: p.sourceType,
+      source: p.sourceRef,
+      author: p.authorUsername || "",
+      mediaType: p.mediaType,
+      likes: p.likeCount,
+      comments: p.commentsCount,
+      caption: (p.caption || "(no caption)").slice(0, 450),
+    }));
+
+    const userPrompt = [
+      `WHAT ACE IS LOOKING TO COMMENT ON (USER CRITERIA):`,
+      criteria,
+      ``,
+      `GRADE THESE ${batch.length} POSTS (0-100):`,
+      JSON.stringify(compactList, null, 2),
+    ].join("\n");
+
+    try {
+      const response = await ai.models.generateContent({
+        model: config.geminiModel,
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        config: {
+          systemInstruction: ACE_RELEVANCE_SYSTEM_INSTRUCTION,
+          temperature: 0.2,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                id: { type: Type.STRING },
+                score: { type: Type.INTEGER },
+                reason: { type: Type.STRING },
+              },
+              required: ["id", "score", "reason"],
+            },
+          },
+        },
+      });
+
+      const parsed = JSON.parse(response.text ?? "[]") as Array<{
+        id?: string;
+        score?: number;
+        reason?: string;
+      }>;
+
+      for (const item of parsed) {
+        const post = item.id ? byId.get(String(item.id)) : undefined;
+        if (!post) continue;
+        const rawScore = Number(item.score);
+        if (!Number.isFinite(rawScore)) continue;
+        post.relevanceScore = Math.max(0, Math.min(100, Math.round(rawScore)));
+        post.relevanceReason = String(item.reason ?? "").trim().slice(0, 120);
+        post.relevanceScoredAt = now;
+        await store.savePost(post);
+        scored += 1;
+      }
+    } catch (err) {
+      return {
+        ok: false,
+        scored,
+        criteria,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  return { ok: true, scored, criteria };
+}

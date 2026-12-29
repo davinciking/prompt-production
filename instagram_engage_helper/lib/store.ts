@@ -51,12 +51,24 @@ export interface QueuedPost {
   actedAt: string | null;
   fetchedAt: string;
   drafts: CommentDraft[];
+  relevanceScore?: number | null;
+  relevanceReason?: string;
+  relevanceScoredAt?: string | null;
 }
+
+export interface EngageSettings {
+  relevanceCriteria: string;
+  updatedAt: string;
+}
+
+export const DEFAULT_RELEVANCE_CRITERIA =
+  "Sports culture (NBA/NFL tunnel fits, athlete style, athletics), menswear & streetwear fashion, fit checks (silhouette, proportions, drape, tailoring, heavyweight fabrics, workwear, selvedge denim), and sneakers/footwear culture.";
 
 export interface DashboardState {
   posts: QueuedPost[];
   accounts: WatchedAccount[];
   hashtags: WatchedHashtag[];
+  settings: EngageSettings;
   stats: {
     pending: number;
     doneToday: number;
@@ -86,11 +98,15 @@ export interface EngageStore {
   getPost(postId: string): Promise<QueuedPost | null>;
   savePost(post: QueuedPost): Promise<void>;
   listPosts(): Promise<QueuedPost[]>;
+
+  getSettings(): Promise<EngageSettings>;
+  saveSettings(settings: EngageSettings): Promise<void>;
 }
 
 const ACCOUNTS_KEY = "ace:engage:accounts";
 const HASHTAGS_KEY = "ace:engage:hashtags";
 const POSTS_KEY = "ace:engage:posts";
+const SETTINGS_KEY = "ace:engage:settings";
 
 function parseJson<T>(raw: unknown): T | null {
   if (raw == null) return null;
@@ -168,12 +184,26 @@ export class UpstashEngageStore implements EngageStore {
       .map((v) => parseJson<QueuedPost>(v))
       .filter((x): x is QueuedPost => Boolean(x));
   }
+
+  async getSettings(): Promise<EngageSettings> {
+    const saved = parseJson<EngageSettings>(await this.redis.get(SETTINGS_KEY));
+    if (saved && saved.relevanceCriteria) return saved;
+    return { relevanceCriteria: DEFAULT_RELEVANCE_CRITERIA, updatedAt: "" };
+  }
+
+  async saveSettings(settings: EngageSettings): Promise<void> {
+    await this.redis.set(SETTINGS_KEY, JSON.stringify(settings));
+  }
 }
 
 export class MemoryEngageStore implements EngageStore {
   private readonly accounts = new Map<string, WatchedAccount>();
   private readonly hashtags = new Map<string, WatchedHashtag>();
   private readonly posts = new Map<string, QueuedPost>();
+  private settings: EngageSettings = {
+    relevanceCriteria: DEFAULT_RELEVANCE_CRITERIA,
+    updatedAt: "",
+  };
 
   async getAccount(username: string): Promise<WatchedAccount | null> {
     return this.accounts.get(username) ?? null;
@@ -218,6 +248,14 @@ export class MemoryEngageStore implements EngageStore {
   async listPosts(): Promise<QueuedPost[]> {
     return [...this.posts.values()];
   }
+
+  async getSettings(): Promise<EngageSettings> {
+    return { ...this.settings };
+  }
+
+  async saveSettings(settings: EngageSettings): Promise<void> {
+    this.settings = { ...settings };
+  }
 }
 
 let cachedMemoryStore: MemoryEngageStore | null = null;
@@ -238,10 +276,11 @@ export function createStore(config: Pick<AppConfig, "redisUrl" | "redisToken">):
 const STATUS_ORDER: Record<PostStatus, number> = { pending: 0, done: 1, skipped: 2 };
 
 export async function buildDashboardState(store: EngageStore, config: AppConfig): Promise<DashboardState> {
-  const [accounts, hashtags, posts] = await Promise.all([
+  const [accounts, hashtags, posts, settings] = await Promise.all([
     store.listAccounts(),
     store.listHashtags(),
     store.listPosts(),
+    store.getSettings(),
   ]);
 
   accounts.sort((a, b) => {
@@ -255,6 +294,12 @@ export async function buildDashboardState(store: EngageStore, config: AppConfig)
     const sa = STATUS_ORDER[a.status] ?? 3;
     const sb = STATUS_ORDER[b.status] ?? 3;
     if (sa !== sb) return sa - sb;
+    // Within pending posts (and each discovery channel tab), sort by AI relevance score descending
+    if (a.status === "pending" && b.status === "pending") {
+      const ra = typeof a.relevanceScore === "number" ? a.relevanceScore : -1;
+      const rb = typeof b.relevanceScore === "number" ? b.relevanceScore : -1;
+      if (ra !== rb) return rb - ra;
+    }
     const ta = a.timestamp || a.fetchedAt;
     const tb = b.timestamp || b.fetchedAt;
     return tb.localeCompare(ta);
@@ -269,6 +314,7 @@ export async function buildDashboardState(store: EngageStore, config: AppConfig)
     posts: posts.slice(0, 250),
     accounts,
     hashtags,
+    settings,
     stats: { pending, doneToday, doneTotal },
     config: {
       igUsername: config.igUsername,
