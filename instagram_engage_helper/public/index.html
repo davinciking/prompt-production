@@ -191,7 +191,7 @@
 
     /* Post Grid & Cards */
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
-    .picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+    .picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -429,6 +429,23 @@
     .auth-box h2 { margin: 0 0 6px; font-size: 18px; }
     .auth-box p { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
 
+    .slide-modal-box {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px; width: 100%; max-width: 680px;
+      max-height: 86vh; overflow-y: auto;
+    }
+    .slide-row-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 8px; margin-top: 8px;
+    }
+    .slide-opt {
+      border: 2px solid var(--border); border-radius: 9px; overflow: hidden;
+      cursor: pointer; background: #0c0d10; padding: 0; display: flex; flex-direction: column;
+    }
+    .slide-opt.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+    .slide-opt img { width: 100%; height: 115px; object-fit: cover; display: block; }
+    .slide-opt span { font-size: 11px; color: var(--muted); padding: 4px; text-align: center; width: 100%; }
+    .slide-opt.selected span { color: #fef08a; font-weight: 700; }
+
     .toast {
       position: fixed; bottom: 20px; right: 20px;
       background: #181b22; color: var(--text); border: 1px solid var(--gold);
@@ -579,6 +596,21 @@
     </div>
   </div>
 
+  <div id="slidePickerModal" class="auth-overlay">
+    <div class="slide-modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px;">
+        <h2 style="margin:0; font-size:17px;">🖼️ Choose Carousel Image for Rubric</h2>
+        <button class="btn-ghost btn-sm" onclick="closeSlidePicker()">✕ Cancel</button>
+      </div>
+      <p style="margin:0 0 14px; font-size:13px; color:var(--muted);">Pick the exact slide from each selected carousel that Gemini should analyze and save in your Relevance Rubric.</p>
+      <div id="slidePickerBody"></div>
+      <div class="actions" style="justify-content:flex-end; margin-top:16px;">
+        <button class="btn-ghost" onclick="closeSlidePicker()">Cancel</button>
+        <button id="btnConfirmSlides" class="btn-primary" onclick="confirmSlidePickerAndSubmit()">Confirm Slides &amp; Submit →</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -596,6 +628,8 @@
     let TURN_PICKS = new Set();
     let TURN_CHOICE = '';
     let NEWLY_FETCHED_IDS = new Set();
+    let PENDING_SLIDE_SELECTIONS = {}; // { [postId]: chosenImageUrl }
+    let PENDING_ANSWER_TEXT = '';
 
     function getAdminKey() { return localStorage.getItem(KEY_STORAGE) || ''; }
     function showAuthOverlay(show) {
@@ -958,6 +992,44 @@
       finally { if (btn) { btn.disabled = false; btn.textContent = '✨ Start Taste Architect'; } }
     }
 
+    function closeSlidePicker() {
+      document.getElementById('slidePickerModal').classList.remove('show');
+    }
+
+    function selectCarouselSlide(postId, url) {
+      PENDING_SLIDE_SELECTIONS[postId] = url;
+      renderSlidePickerModal();
+    }
+
+    function renderSlidePickerModal() {
+      const pickedCarousels = [...TURN_PICKS]
+        .map(id => (STATE?.posts || []).find(p => p.id === id))
+        .filter(p => p && p.mediaType === 'CAROUSEL_ALBUM' && Array.isArray(p.childMediaUrls) && p.childMediaUrls.length > 1);
+
+      document.getElementById('slidePickerBody').innerHTML = pickedCarousels.map(p => {
+        const chosen = PENDING_SLIDE_SELECTIONS[p.id] || p.childMediaUrls[0];
+        PENDING_SLIDE_SELECTIONS[p.id] = chosen;
+        return `
+          <div style="margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+            <div style="font-size:13px; font-weight:700;">@${escapeHtml(p.authorUsername || p.sourceRef)} <span style="color:var(--muted); font-weight:400;">(${p.childMediaUrls.length} slides)</span></div>
+            <div class="slide-row-grid">
+              ${p.childMediaUrls.map((url, idx) => `
+                <button type="button" class="slide-opt ${chosen === url ? 'selected' : ''}" onclick='selectCarouselSlide(${JSON.stringify(p.id)}, ${JSON.stringify(url)})'>
+                  <img src="${escapeHtml(proxyImgUrl(url))}" alt="Slide ${idx + 1}" loading="lazy" />
+                  <span>${chosen === url ? '✓ ' : ''}Slide ${idx + 1}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function confirmSlidePickerAndSubmit() {
+      closeSlidePicker();
+      await executeSubmitInterviewAnswer(PENDING_ANSWER_TEXT, PENDING_SLIDE_SELECTIONS);
+    }
+
     async function submitInterviewAnswer() {
       const q = STATE?.settings?.tasteInterview?.currentQuestion;
       if (!q) return;
@@ -972,6 +1044,24 @@
       }
       if (q.type === 'open' && !answerText) return showToast('Enter your answer first');
 
+      // If any picked post is a multi-slide carousel, let the user choose which slide to store in the rubric!
+      const pickedCarousels = [...TURN_PICKS]
+        .map(id => (STATE?.posts || []).find(p => p.id === id))
+        .filter(p => p && p.mediaType === 'CAROUSEL_ALBUM' && Array.isArray(p.childMediaUrls) && p.childMediaUrls.length > 1);
+
+      if (pickedCarousels.length > 0) {
+        PENDING_ANSWER_TEXT = answerText;
+        PENDING_SLIDE_SELECTIONS = {};
+        pickedCarousels.forEach(p => { PENDING_SLIDE_SELECTIONS[p.id] = p.childMediaUrls[0]; });
+        renderSlidePickerModal();
+        document.getElementById('slidePickerModal').classList.add('show');
+        return;
+      }
+
+      await executeSubmitInterviewAnswer(answerText, {});
+    }
+
+    async function executeSubmitInterviewAnswer(answerText, selectedImagesByPost) {
       const btn = document.getElementById('btnSubmitInterview');
       if (btn) { btn.disabled = true; btn.textContent = 'Analyzing & Updating Rubric…'; }
       try {
@@ -982,10 +1072,11 @@
             answerText,
             selectedChoice: TURN_CHOICE,
             selectedPostIds: [...TURN_PICKS],
+            selectedImagesByPost,
           }),
         });
         if (data.state) STATE = data.state;
-        TURN_PICKS.clear(); TURN_CHOICE = '';
+        TURN_PICKS.clear(); TURN_CHOICE = ''; PENDING_SLIDE_SELECTIONS = {}; PENDING_ANSWER_TEXT = '';
         showBackupNotice(data.backupNotice || null);
         if (!data.ok) showToast(data.error || 'Error updating rubric');
         else if (data.interview?.status === 'complete') showToast('✓ Relevance Rubric is complete and ready to apply!');
@@ -1401,6 +1492,10 @@
       pickerGrid.innerHTML = list.map(p => {
         const rawImg = p.thumbnailUrl || (p.childMediaUrls && p.childMediaUrls[0]) || p.mediaUrl || '';
         const imgSrc = proxyImgUrl(rawImg);
+        const embedSrc = igEmbedUrl(p.permalink);
+        const isCarousel = p.mediaType === 'CAROUSEL_ALBUM';
+        // Embed the full interactive carousel so users can swipe all slides while answering interview questions
+        const useEmbed = Boolean(embedSrc && (isCarousel || !imgSrc));
         const isPicked = TURN_PICKS.has(p.id);
         const isNew = NEWLY_FETCHED_IDS.has(p.id);
         const usedTimes = priorPickCounts[p.id] || 0;
@@ -1408,18 +1503,26 @@
 
         return `
           <div class="card ${isPicked ? 'turn-picked' : (isNew ? 'newly-fetched' : '')}">
-            <div class="card-media">
-              ${imgSrc
-                ? `<img src="${escapeHtml(imgSrc)}" alt="Example" loading="lazy" onerror='onImgError(this, ${JSON.stringify(p.permalink)}, false)' />
-                   <div class="placeholder" style="display:none;"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open ↗</a></div>`
-                : `<div class="placeholder"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open on Instagram ↗</a></div>`
+            <div class="card-media ${useEmbed ? 'is-embed' : ''}">
+              ${useEmbed
+                ? `<iframe src="${escapeHtml(embedSrc)}" loading="lazy" allowtransparency="true" allowfullscreen="true" scrolling="no" title="Carousel embed"></iframe>`
+                : (imgSrc
+                    ? `<img src="${escapeHtml(imgSrc)}" alt="Example" loading="lazy" onerror='onImgError(this, ${JSON.stringify(p.permalink)}, true)' />
+                       <div class="placeholder" style="display:none;"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open ↗</a></div>`
+                    : `<div class="placeholder"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open on Instagram ↗</a></div>`)
               }
-              <div class="badge-row">
-                <span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(handleLabel)}</span>
-                <span class="badge ${isNew ? 'b-new' : ''}">${isNew ? '✨ NEW' : (usedTimes ? `★ ×${usedTimes}` : escapeHtml(p.mediaType === 'CAROUSEL_ALBUM' ? 'CAROUSEL' : 'PHOTO'))}</span>
-              </div>
+              ${!useEmbed ? `
+                <div class="badge-row">
+                  <span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(handleLabel)}</span>
+                  <span class="badge ${isNew ? 'b-new' : ''}">${isNew ? '✨ NEW' : (usedTimes ? `★ ×${usedTimes}` : 'PHOTO')}</span>
+                </div>
+              ` : ''}
             </div>
             <div class="card-body">
+              <div class="meta">
+                <span class="handle" style="font-size:13px;">${escapeHtml(handleLabel)}</span>
+                <span style="font-size:11px;">${isNew ? '✨ NEW · ' : ''}${usedTimes ? `★ ×${usedTimes} · ` : ''}${isCarousel ? `CAROUSEL${p.childMediaUrls?.length ? ` (${p.childMediaUrls.length})` : ''}` : 'PHOTO'}</span>
+              </div>
               <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
               <div class="card-footer">
                 ${canPickNow ? `

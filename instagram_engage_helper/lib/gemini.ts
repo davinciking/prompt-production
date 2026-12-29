@@ -785,6 +785,7 @@ export async function advanceTasteInterview(
     answerText?: string;
     selectedChoice?: string;
     selectedPostIds?: string[];
+    selectedImagesByPost?: Record<string, string>;
   }
 ): Promise<{
   ok: boolean;
@@ -826,11 +827,18 @@ export async function advanceTasteInterview(
     };
   }
 
+  const selectedImagesByPost = input.selectedImagesByPost ?? {};
+  const resolveChosenImageUrl = (p: QueuedPost): string => {
+    const custom = String(selectedImagesByPost[p.id] ?? "").trim();
+    if (custom && custom.startsWith("https://")) return custom;
+    return getBestPostImageUrl(p);
+  };
+
   const mediaParts: Array<{ text: string } | InlineMediaPart> = [];
   let imagesAnalyzed = 0;
   for (let i = 0; i < pickedPosts.length; i++) {
     const p = pickedPosts[i];
-    const imgUrl = getBestPostImageUrl(p);
+    const imgUrl = resolveChosenImageUrl(p);
     let imgPart: InlineMediaPart | null = null;
     if (imgUrl && imagesAnalyzed < 5) {
       imgPart = await fetchBinaryInlineData(imgUrl, "image/", 1.5 * 1024 * 1024);
@@ -943,7 +951,7 @@ export async function advanceTasteInterview(
     const newExamples: RubricExample[] = pickedPosts.map((p) => ({
       postId: p.id,
       authorUsername: p.authorUsername || p.sourceRef,
-      imageUrl: getBestPostImageUrl(p),
+      imageUrl: resolveChosenImageUrl(p),
       permalink: p.permalink,
       label,
       intent,
