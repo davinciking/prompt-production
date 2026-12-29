@@ -44,6 +44,35 @@ async function fetchImageInlineData(post: QueuedPost): Promise<{ mimeType: strin
   }
 }
 
+function isTransientGeminiError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes("503") ||
+    msg.includes("429") ||
+    msg.includes("UNAVAILABLE") ||
+    msg.includes("RESOURCE_EXHAUSTED") ||
+    msg.includes("high demand")
+  );
+}
+
+async function generateWithRetry<T>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> {
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxAttempts && isTransientGeminiError(err)) {
+        const delayMs = attempt * 1500;
+        await new Promise((r) => setTimeout(r, delayMs));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr;
+}
+
 export async function draftCommentsForPost(
   store: EngageStore,
   config: AppConfig,
@@ -86,26 +115,28 @@ export async function draftCommentsForPost(
 
   try {
     const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
-    const response = await ai.models.generateContent({
-      model: config.geminiModel,
-      contents: [{ role: "user", parts }],
-      config: {
-        systemInstruction: ACE_OUTREACH_SYSTEM_INSTRUCTION,
-        temperature: 0.85,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              angle: { type: Type.STRING },
-              text: { type: Type.STRING },
+    const response = await generateWithRetry(() =>
+      ai.models.generateContent({
+        model: config.geminiModel,
+        contents: [{ role: "user", parts }],
+        config: {
+          systemInstruction: ACE_OUTREACH_SYSTEM_INSTRUCTION,
+          temperature: 0.85,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                angle: { type: Type.STRING },
+                text: { type: Type.STRING },
+              },
+              required: ["angle", "text"],
             },
-            required: ["angle", "text"],
           },
         },
-      },
-    });
+      })
+    );
 
     const parsed = JSON.parse(response.text ?? "[]") as Array<{ angle?: string; text?: string }>;
     const now = new Date().toISOString();
@@ -233,27 +264,29 @@ export async function scorePostsRelevance(
     ].join("\n");
 
     try {
-      const response = await ai.models.generateContent({
-        model: config.geminiModel,
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        config: {
-          systemInstruction: ACE_RELEVANCE_SYSTEM_INSTRUCTION,
-          temperature: 0.2,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                id: { type: Type.STRING },
-                score: { type: Type.INTEGER },
-                reason: { type: Type.STRING },
+      const response = await generateWithRetry(() =>
+        ai.models.generateContent({
+          model: config.geminiModel,
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          config: {
+            systemInstruction: ACE_RELEVANCE_SYSTEM_INSTRUCTION,
+            temperature: 0.2,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  score: { type: Type.INTEGER },
+                  reason: { type: Type.STRING },
+                },
+                required: ["id", "score", "reason"],
               },
-              required: ["id", "score", "reason"],
             },
           },
-        },
-      });
+        })
+      );
 
       const parsed = JSON.parse(response.text ?? "[]") as Array<{
         id?: string;
