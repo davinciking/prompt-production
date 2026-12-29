@@ -35,6 +35,41 @@ export interface CommentDraft {
 
 export type DraftMediaMode = "video" | "multi_image" | "image" | "caption_only";
 
+export const INTERACTION_WEIGHTS = {
+  like: 1,
+  comment: 5,
+} as const;
+
+export interface InteractionBreakdown {
+  likes: number;
+  comments: number;
+  likeWeight: number;
+  commentWeight: number;
+  likePoints: number;
+  commentPoints: number;
+  interactionScore: number;
+  totalScore: number;
+}
+
+export function computePostScores(post: Pick<QueuedPost, "likeCount" | "commentsCount" | "relevanceScore">): InteractionBreakdown {
+  const likes = typeof post.likeCount === "number" && post.likeCount > 0 ? Math.floor(post.likeCount) : 0;
+  const comments = typeof post.commentsCount === "number" && post.commentsCount > 0 ? Math.floor(post.commentsCount) : 0;
+  const likePoints = likes * INTERACTION_WEIGHTS.like;
+  const commentPoints = comments * INTERACTION_WEIGHTS.comment;
+  const interactionScore = likePoints + commentPoints;
+  const rel = typeof post.relevanceScore === "number" ? post.relevanceScore : 0;
+  return {
+    likes,
+    comments,
+    likeWeight: INTERACTION_WEIGHTS.like,
+    commentWeight: INTERACTION_WEIGHTS.comment,
+    likePoints,
+    commentPoints,
+    interactionScore,
+    totalScore: rel + interactionScore,
+  };
+}
+
 export interface QueuedPost {
   id: string;
   sourceType: PostSourceType;
@@ -59,6 +94,8 @@ export interface QueuedPost {
   relevanceScore?: number | null;
   relevanceReason?: string;
   relevanceScoredAt?: string | null;
+  interactionScore?: number;
+  totalScore?: number;
 }
 
 export interface EngageSettings {
@@ -317,12 +354,21 @@ export async function buildDashboardState(store: EngageStore, config: AppConfig)
 
   hashtags.sort((a, b) => a.addedAt.localeCompare(b.addedAt));
 
+  for (const p of posts) {
+    const scores = computePostScores(p);
+    p.interactionScore = scores.interactionScore;
+    p.totalScore = scores.totalScore;
+  }
+
   posts.sort((a, b) => {
     const sa = STATUS_ORDER[a.status] ?? 3;
     const sb = STATUS_ORDER[b.status] ?? 3;
     if (sa !== sb) return sa - sb;
-    // Within pending posts (and each discovery channel tab), sort by AI relevance score descending
+    // Within pending posts (and each discovery channel tab), sort by combined totalScore descending
     if (a.status === "pending" && b.status === "pending") {
+      const taScore = a.totalScore ?? 0;
+      const tbScore = b.totalScore ?? 0;
+      if (taScore !== tbScore) return tbScore - taScore;
       const ra = typeof a.relevanceScore === "number" ? a.relevanceScore : -1;
       const rb = typeof b.relevanceScore === "number" ? b.relevanceScore : -1;
       if (ra !== rb) return rb - ra;

@@ -310,6 +310,35 @@
     .grade-wrap.open .grade-popover {
       display: block;
     }
+    .score-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .b-total { color: #fef08a; background: rgba(234, 179, 8, 0.16); border-color: rgba(234, 179, 8, 0.5); }
+    .b-interact { color: #fb923c; border-color: rgba(251, 146, 60, 0.4); }
+    .gp-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 0;
+      font-size: 12px;
+    }
+    .gp-divider {
+      border-top: 1px solid var(--border);
+      margin: 6px 0;
+    }
+    .sort-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
     .grade-popover .gp-title {
       font-size: 11px;
       font-weight: 700;
@@ -497,6 +526,7 @@
     </div>
 
     <div class="tabs" id="tabsBar"></div>
+    <div id="sortBar" class="sort-bar" style="display:none;"></div>
 
     <div id="tasteStudioPanel" class="taste-studio-panel">
       <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px;">
@@ -538,8 +568,23 @@
     const KEY_STORAGE = 'ace_engage_admin_key';
     let STATE = null;
     let ACTIVE_TAB = 'all';
+    let SORT_BY = 'total'; // total | relevance | interaction
     let TASTE_FILTER = 'following_followers';
     let TASTE_PICKS = new Set();
+
+    const LIKE_WEIGHT = 1;
+    const COMMENT_WEIGHT = 5;
+
+    function getPostScores(p) {
+      const likes = typeof p.likeCount === 'number' && p.likeCount > 0 ? Math.floor(p.likeCount) : 0;
+      const comments = typeof p.commentsCount === 'number' && p.commentsCount > 0 ? Math.floor(p.commentsCount) : 0;
+      const likePoints = likes * LIKE_WEIGHT;
+      const commentPoints = comments * COMMENT_WEIGHT;
+      const interactionScore = typeof p.interactionScore === 'number' ? p.interactionScore : (likePoints + commentPoints);
+      const rel = typeof p.relevanceScore === 'number' ? p.relevanceScore : 0;
+      const totalScore = typeof p.totalScore === 'number' ? p.totalScore : (rel + interactionScore);
+      return { likes, comments, likePoints, commentPoints, interactionScore, rel, totalScore };
+    }
 
     function getAdminKey() {
       return localStorage.getItem(KEY_STORAGE) || '';
@@ -1156,13 +1201,32 @@
       } else if (!['all', 'done'].includes(ACTIVE_TAB)) {
         list = list.filter(p => p.sourceType === ACTIVE_TAB);
       }
+      const sortBar = document.getElementById('sortBar');
       if (!['done', 'taste'].includes(ACTIVE_TAB)) {
+        sortBar.style.display = 'flex';
+        const sortOpts = [
+          { id: 'total', label: '⭐ Total Score (Relevance + Interactions)' },
+          { id: 'relevance', label: '🎯 Relevance Only' },
+          { id: 'interaction', label: '🔥 Interactions Only' },
+        ];
+        sortBar.innerHTML = `
+          <span>Order within channel:</span>
+          <div class="chips">
+            ${sortOpts.map(s => `<button class="draft-pill ${SORT_BY === s.id ? 'selected' : ''}" onclick="SORT_BY='${s.id}'; render();">${s.label}</button>`).join('')}
+          </div>
+        `;
         list = [...list].sort((a, b) => {
+          const sa = getPostScores(a);
+          const sb = getPostScores(b);
+          if (SORT_BY === 'total' && sa.totalScore !== sb.totalScore) return sb.totalScore - sa.totalScore;
+          if (SORT_BY === 'interaction' && sa.interactionScore !== sb.interactionScore) return sb.interactionScore - sa.interactionScore;
           const ra = typeof a.relevanceScore === 'number' ? a.relevanceScore : -1;
           const rb = typeof b.relevanceScore === 'number' ? b.relevanceScore : -1;
           if (ra !== rb) return rb - ra;
           return (b.timestamp || b.fetchedAt || '').localeCompare(a.timestamp || a.fetchedAt || '');
         });
+      } else {
+        sortBar.style.display = 'none';
       }
 
       const grid = document.getElementById('feedGrid');
@@ -1185,6 +1249,7 @@
         const isTastePicked = TASTE_PICKS.has(p.id);
         const hasScore = typeof p.relevanceScore === 'number';
         const scoreCls = hasScore ? (p.relevanceScore >= 75 ? 'b-score-high' : (p.relevanceScore >= 45 ? 'b-score-mid' : 'b-score-low')) : 'b-score-low';
+        const sc = getPostScores(p);
 
         const hasAnyMediaForAi = Boolean(
           p.mediaUrl || p.thumbnailUrl || (Array.isArray(p.childMediaUrls) && p.childMediaUrls.length > 0)
@@ -1224,19 +1289,46 @@
               <div class="meta">
                 <div>
                   <span class="handle">${escapeHtml(handleLabel)}</span>
-                  <div style="font-size:11px; color:var(--muted);">${timeAgo(p.timestamp)} ${p.likeCount != null ? `· ♥ ${p.likeCount}` : ''} ${p.commentsCount != null ? `· 💬 ${p.commentsCount}` : ''}</div>
+                  <div style="font-size:11px; color:var(--muted);">${timeAgo(p.timestamp)} ${p.likeCount != null ? `· ♥ ${p.likeCount.toLocaleString()}` : ''} ${p.commentsCount != null ? `· 💬 ${p.commentsCount.toLocaleString()}` : ''}</div>
+                </div>
+              </div>
+              <div class="score-row">
+                <div class="grade-wrap">
+                  <button type="button" class="grade-pill b-total" onclick="toggleGradePopover(this, event)" aria-label="Show total score breakdown">
+                    ⭐ Total ${sc.totalScore.toLocaleString()}
+                  </button>
+                  <div class="grade-popover" style="left:0; right:auto;" onclick="event.stopPropagation()">
+                    <div class="gp-title">Total Score Breakdown</div>
+                    <div class="gp-row"><span>🎯 Relevance</span><strong>${hasScore ? p.relevanceScore : '0 (unscored)'}</strong></div>
+                    <div class="gp-row"><span>🔥 Interactions</span><strong>${sc.interactionScore.toLocaleString()}</strong></div>
+                    <div class="gp-divider"></div>
+                    <div class="gp-row"><span>Total Score</span><strong>${sc.totalScore.toLocaleString()}</strong></div>
+                  </div>
                 </div>
                 ${hasScore ? `
                   <div class="grade-wrap">
                     <button type="button" class="grade-pill ${scoreCls}" onclick="toggleGradePopover(this, event)" aria-label="Show relevance grade explanation">
-                      🎯 ${p.relevanceScore}/100 ⓘ
+                      🎯 Rel ${p.relevanceScore}/100 ⓘ
                     </button>
-                    <div class="grade-popover" onclick="event.stopPropagation()">
+                    <div class="grade-popover" style="left:0; right:auto;" onclick="event.stopPropagation()">
                       <div class="gp-title">Ace Relevance: ${p.relevanceScore} / 100</div>
                       <div>${escapeHtml(p.relevanceReason || 'Graded against your Ace Interests criteria.')}</div>
                     </div>
                   </div>
                 ` : ''}
+                <div class="grade-wrap">
+                  <button type="button" class="grade-pill b-interact" onclick="toggleGradePopover(this, event)" aria-label="Show interaction score breakdown">
+                    🔥 Int ${sc.interactionScore.toLocaleString()} ⓘ
+                  </button>
+                  <div class="grade-popover" onclick="event.stopPropagation()">
+                    <div class="gp-title">Interaction Score (Uncapped)</div>
+                    <div class="gp-row"><span>♥ Likes (${sc.likes.toLocaleString()} × ${LIKE_WEIGHT})</span><strong>${sc.likePoints.toLocaleString()}</strong></div>
+                    <div class="gp-row"><span>💬 Comments (${sc.comments.toLocaleString()} × ${COMMENT_WEIGHT})</span><strong>${sc.commentPoints.toLocaleString()}</strong></div>
+                    <div class="gp-divider"></div>
+                    <div class="gp-row"><span>Weighted Sum</span><strong>${sc.interactionScore.toLocaleString()}</strong></div>
+                    <div style="font-size:10px; color:var(--muted); margin-top:6px;">Public Likes &amp; Comments from Meta's API (saves/shares are private).</div>
+                  </div>
+                </div>
               </div>
               ${mediaFlagHtml}
               <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
