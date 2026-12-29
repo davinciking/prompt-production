@@ -321,6 +321,11 @@
       💡 <strong>AI Drafts Optional:</strong> Set <code>GEMINI_API_KEY</code> in your Vercel Project Environment Variables to unlock 1-click Ace-voice comment drafts. You can still write personal comments and use <strong>Copy &amp; Open Post</strong> right now.
     </div>
 
+    <div id="backupNoticeBanner" class="banner" style="display:none; justify-content:space-between; align-items:center; gap:10px;">
+      <span id="backupNoticeText"></span>
+      <button class="btn-sm" onclick="hideBackupNotice()">Dismiss</button>
+    </div>
+
     <div id="relevanceDrawer" class="drawer">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
         <div>
@@ -424,7 +429,21 @@
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.remove('show'), 2600);
+      el._t = setTimeout(() => el.classList.remove('show'), 3800);
+    }
+
+    function showBackupNotice(notice) {
+      const el = document.getElementById('backupNoticeBanner');
+      if (!notice) {
+        el.style.display = 'none';
+        return;
+      }
+      document.getElementById('backupNoticeText').textContent = '⚡ ' + notice;
+      el.style.display = 'flex';
+    }
+
+    function hideBackupNotice() {
+      document.getElementById('backupNoticeBanner').style.display = 'none';
     }
 
     function escapeHtml(s) {
@@ -486,8 +505,9 @@
       try {
         const data = await apiFetch('/api/score', { method: 'POST', body: JSON.stringify({ force, limit: 80 }) });
         if (data.state) STATE = data.state;
+        showBackupNotice(data.result?.backupNotice || null);
         if (data.result?.error) showToast(data.result.error);
-        else showToast(`Graded ${data.result?.scored ?? 0} post${data.result?.scored === 1 ? '' : 's'} by relevance`);
+        else showToast(`Graded ${data.result?.scored ?? 0} post${data.result?.scored === 1 ? '' : 's'} by relevance${data.result?.usedBackup ? ' (backup model used)' : ''}`);
         render();
       } catch (e) {
         showToast(e.message);
@@ -512,8 +532,9 @@
           document.getElementById('relevanceCriteriaInput').value = STATE.settings.relevanceCriteria;
         }
         const n = data.scoreResult?.scored ?? 0;
+        showBackupNotice(data.scoreResult?.backupNotice || null);
         if (data.scoreResult?.error) showToast('Saved criteria (grading error: ' + data.scoreResult.error + ')');
-        else showToast(`Saved! Re-graded ${n} post${n === 1 ? '' : 's'} in order of relevance`);
+        else showToast(`Saved! Re-graded ${n} post${n === 1 ? '' : 's'}${data.scoreResult?.usedBackup ? ' (backup model used)' : ''}`);
         render();
       } catch (e) {
         showToast(e.message);
@@ -542,8 +563,9 @@
       try {
         const data = await apiFetch('/api/fetch', { method: 'POST', body: '{}' });
         if (data.state) STATE = data.state;
+        showBackupNotice(data.scoreResult?.backupNotice || null);
         const added = data.summary?.totalNewPosts ?? 0;
-        showToast(`Feed synced — ${added} new post${added === 1 ? '' : 's'} found`);
+        showToast(`Feed synced — ${added} new post${added === 1 ? '' : 's'} found${data.scoreResult?.usedBackup ? ' (graded with backup model)' : ''}`);
         render();
       } catch (e) {
         showToast('Fetch error: ' + e.message);
@@ -560,8 +582,9 @@
       try {
         const data = await apiFetch('/api/draft', { method: 'POST', body: JSON.stringify({ limit: 8 }) });
         if (data.state) STATE = data.state;
+        showBackupNotice(data.result?.backupNotice || null);
         if (data.result?.error) showToast(data.result.error);
-        else showToast(`Drafted Ace comments for ${data.result?.drafted ?? 0} posts`);
+        else showToast(`Drafted Ace comments for ${data.result?.drafted ?? 0} posts${data.result?.usedBackup ? ' (backup model used)' : ''}`);
         render();
       } catch (e) {
         showToast(e.message);
@@ -576,8 +599,9 @@
       try {
         const data = await apiFetch('/api/draft', { method: 'POST', body: JSON.stringify({ postId }) });
         if (data.state) STATE = data.state;
+        showBackupNotice(data.result?.backupNotice || null);
         if (data.result?.error) showToast(data.result.error);
-        else showToast('Updated Ace drafts');
+        else showToast(data.result?.usedBackup ? 'Updated Ace drafts (backup model used)' : 'Updated Ace drafts');
         render();
       } catch (e) {
         showToast(e.message);
