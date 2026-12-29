@@ -615,9 +615,10 @@
       const likePoints = likes * LIKE_WEIGHT;
       const commentPoints = comments * COMMENT_WEIGHT;
       const interactionScore = typeof p.interactionScore === 'number' ? p.interactionScore : (likePoints + commentPoints);
-      const rel = typeof p.relevanceScore === 'number' ? p.relevanceScore : 0;
-      const totalScore = typeof p.totalScore === 'number' ? p.totalScore : (rel + interactionScore);
-      return { likes, comments, likePoints, commentPoints, interactionScore, rel, totalScore };
+      const relPct = typeof p.relevancePercentile === 'number' ? p.relevancePercentile : null;
+      const intPct = typeof p.interactionPercentile === 'number' ? p.interactionPercentile : null;
+      const totalScore = typeof p.totalScore === 'number' ? p.totalScore : null;
+      return { likes, comments, likePoints, commentPoints, interactionScore, relPct, intPct, totalScore };
     }
 
     function getAdminKey() {
@@ -1290,7 +1291,7 @@
       if (!TASTE_MODE && ACTIVE_TAB !== 'done') {
         sortBar.style.display = 'flex';
         const sortOpts = [
-          { id: 'total', label: '⭐ Total Score (Relevance + Interactions)' },
+          { id: 'total', label: '⭐ Total Score (70% Rel / 30% Int)' },
           { id: 'relevance', label: '🎯 Relevance Only' },
           { id: 'interaction', label: '🔥 Interactions Only' },
         ];
@@ -1303,7 +1304,11 @@
         list = [...list].sort((a, b) => {
           const sa = getPostScores(a);
           const sb = getPostScores(b);
-          if (SORT_BY === 'total' && sa.totalScore !== sb.totalScore) return sb.totalScore - sa.totalScore;
+          if (SORT_BY === 'total') {
+            const ta = sa.totalScore !== null ? sa.totalScore : -1;
+            const tb = sb.totalScore !== null ? sb.totalScore : -1;
+            if (ta !== tb) return tb - ta;
+          }
           if (SORT_BY === 'interaction' && sa.interactionScore !== sb.interactionScore) return sb.interactionScore - sa.interactionScore;
           const ra = typeof a.relevanceScore === 'number' ? a.relevanceScore : -1;
           const rb = typeof b.relevanceScore === 'number' ? b.relevanceScore : -1;
@@ -1379,25 +1384,28 @@
                 </div>
               </div>
               <div class="score-row">
-                <div class="grade-wrap">
-                  <button type="button" class="grade-pill b-total" onclick="toggleGradePopover(this, event)" aria-label="Show total score breakdown">
-                    ⭐ Total ${sc.totalScore.toLocaleString()}
-                  </button>
-                  <div class="grade-popover" style="left:0; right:auto;" onclick="event.stopPropagation()">
-                    <div class="gp-title">Total Score Breakdown</div>
-                    <div class="gp-row"><span>🎯 Relevance</span><strong>${hasScore ? p.relevanceScore : '0 (unscored)'}</strong></div>
-                    <div class="gp-row"><span>🔥 Interactions</span><strong>${sc.interactionScore.toLocaleString()}</strong></div>
-                    <div class="gp-divider"></div>
-                    <div class="gp-row"><span>Total Score</span><strong>${sc.totalScore.toLocaleString()}</strong></div>
+                ${sc.totalScore !== null ? `
+                  <div class="grade-wrap">
+                    <button type="button" class="grade-pill b-total" onclick="toggleGradePopover(this, event)" aria-label="Show total score breakdown">
+                      ⭐ Total ${sc.totalScore.toFixed(1)} ⓘ
+                    </button>
+                    <div class="grade-popover" style="left:0; right:auto;" onclick="event.stopPropagation()">
+                      <div class="gp-title">Total Score (70% Rel / 30% Int)</div>
+                      <div class="gp-row"><span>🎯 Rel %ile (${sc.relPct}% × 0.70)</span><strong>${(sc.relPct * 0.7).toFixed(1)}</strong></div>
+                      <div class="gp-row"><span>🔥 Int %ile (${sc.intPct}% × 0.30)</span><strong>${(sc.intPct * 0.3).toFixed(1)}</strong></div>
+                      <div class="gp-divider"></div>
+                      <div class="gp-row"><span>Weighted Total</span><strong>${sc.totalScore.toFixed(1)} / 100</strong></div>
+                      <div style="font-size:10px; color:var(--muted); margin-top:6px;">Percentiles ranked across all graded pending posts.</div>
+                    </div>
                   </div>
-                </div>
+                ` : ''}
                 ${hasScore ? `
                   <div class="grade-wrap">
                     <button type="button" class="grade-pill ${scoreCls}" onclick="toggleGradePopover(this, event)" aria-label="Show relevance grade explanation">
                       🎯 Rel ${p.relevanceScore}/100 ⓘ
                     </button>
                     <div class="grade-popover" style="left:0; right:auto;" onclick="event.stopPropagation()">
-                      <div class="gp-title">Ace Relevance: ${p.relevanceScore} / 100</div>
+                      <div class="gp-title">Ace Relevance: ${p.relevanceScore} / 100${sc.relPct !== null ? ` (${sc.relPct}%ile)` : ''}</div>
                       <div>${escapeHtml(p.relevanceReason || 'Graded against your Ace Interests criteria.')}</div>
                     </div>
                   </div>
@@ -1407,7 +1415,7 @@
                     🔥 Int ${sc.interactionScore.toLocaleString()} ⓘ
                   </button>
                   <div class="grade-popover" onclick="event.stopPropagation()">
-                    <div class="gp-title">Interaction Score (Uncapped)</div>
+                    <div class="gp-title">Interaction Score (Uncapped)${sc.intPct !== null ? ` · ${sc.intPct}%ile` : ''}</div>
                     <div class="gp-row"><span>♥ Likes (${sc.likes.toLocaleString()} × ${LIKE_WEIGHT})</span><strong>${sc.likePoints.toLocaleString()}</strong></div>
                     <div class="gp-row"><span>💬 Comments (${sc.comments.toLocaleString()} × ${COMMENT_WEIGHT})</span><strong>${sc.commentPoints.toLocaleString()}</strong></div>
                     <div class="gp-divider"></div>
