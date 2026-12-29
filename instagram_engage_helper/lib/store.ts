@@ -40,6 +40,11 @@ export const INTERACTION_WEIGHTS = {
   comment: 5,
 } as const;
 
+export const TOTAL_SCORE_WEIGHTS = {
+  relevance: 0.7,
+  interaction: 0.3,
+} as const;
+
 export interface InteractionBreakdown {
   likes: number;
   comments: number;
@@ -48,16 +53,14 @@ export interface InteractionBreakdown {
   likePoints: number;
   commentPoints: number;
   interactionScore: number;
-  totalScore: number;
 }
 
-export function computePostScores(post: Pick<QueuedPost, "likeCount" | "commentsCount" | "relevanceScore">): InteractionBreakdown {
+export function computePostScores(post: Pick<QueuedPost, "likeCount" | "commentsCount">): InteractionBreakdown {
   const likes = typeof post.likeCount === "number" && post.likeCount > 0 ? Math.floor(post.likeCount) : 0;
   const comments = typeof post.commentsCount === "number" && post.commentsCount > 0 ? Math.floor(post.commentsCount) : 0;
   const likePoints = likes * INTERACTION_WEIGHTS.like;
   const commentPoints = comments * INTERACTION_WEIGHTS.comment;
   const interactionScore = likePoints + commentPoints;
-  const rel = typeof post.relevanceScore === "number" ? post.relevanceScore : 0;
   return {
     likes,
     comments,
@@ -66,8 +69,56 @@ export function computePostScores(post: Pick<QueuedPost, "likeCount" | "comments
     likePoints,
     commentPoints,
     interactionScore,
-    totalScore: rel + interactionScore,
   };
+}
+
+/**
+ * Computes mid-rank percentile (0..100) for `value` within `pool`.
+ * Min -> 0, Max -> 100, ties share midpoint rank, single-item pool -> 100.
+ */
+export function computePercentile(value: number, pool: number[]): number {
+  const n = pool.length;
+  if (n <= 1) return 100;
+  let less = 0;
+  let equal = 0;
+  for (const x of pool) {
+    if (x < value) less += 1;
+    else if (x === value) equal += 1;
+  }
+  const pct = ((less + 0.5 * Math.max(0, equal - 1)) / (n - 1)) * 100;
+  return Math.round(pct * 10) / 10;
+}
+
+/**
+ * Computes uncapped interactionScore for every post, and 70/30 percentile-weighted
+ * totalScore among all graded pending posts.
+ */
+export function applyPercentileScores(posts: QueuedPost[]): void {
+  for (const p of posts) {
+    p.interactionScore = computePostScores(p).interactionScore;
+    p.relevancePercentile = null;
+    p.interactionPercentile = null;
+    p.totalScore = null;
+  }
+
+  const gradedPending = posts.filter(
+    (p) => p.status === "pending" && typeof p.relevanceScore === "number"
+  );
+  if (gradedPending.length === 0) return;
+
+  const relPool = gradedPending.map((p) => p.relevanceScore as number);
+  const intPool = gradedPending.map((p) => p.interactionScore ?? 0);
+
+  for (const p of gradedPending) {
+    const relPct = computePercentile(p.relevanceScore as number, relPool);
+    const intPct = computePercentile(p.interactionScore ?? 0, intPool);
+    p.relevancePercentile = relPct;
+    p.interactionPercentile = intPct;
+    p.totalScore =
+      Math.round(
+        (TOTAL_SCORE_WEIGHTS.relevance * relPct + TOTAL_SCORE_WEIGHTS.interaction * intPct) * 10
+      ) / 10;
+  }
 }
 
 export interface QueuedPost {
@@ -95,7 +146,9 @@ export interface QueuedPost {
   relevanceReason?: string;
   relevanceScoredAt?: string | null;
   interactionScore?: number;
-  totalScore?: number;
+  relevancePercentile?: number | null;
+  interactionPercentile?: number | null;
+  totalScore?: number | null;
 }
 
 export interface EngageSettings {
@@ -355,20 +408,16 @@ export async function buildDashboardState(store: EngageStore, config: AppConfig)
   hashtags.sort((a, b) => a.addedAt.localeCompare(b.addedAt));
 
   const visiblePosts = posts.filter((p) => p.status !== "rejected");
-  for (const p of visiblePosts) {
-    const scores = computePostScores(p);
-    p.interactionScore = scores.interactionScore;
-    p.totalScore = scores.totalScore;
-  }
+  applyPercentileScores(visiblePosts);
 
   visiblePosts.sort((a, b) => {
     const sa = STATUS_ORDER[a.status] ?? 3;
     const sb = STATUS_ORDER[b.status] ?? 3;
     if (sa !== sb) return sa - sb;
-    // Within pending posts (and each discovery channel tab), sort by combined totalScore descending
+    // Within pending posts (and each discovery channel tab), sort by 70/30 percentile totalScore descending
     if (a.status === "pending" && b.status === "pending") {
-      const taScore = a.totalScore ?? 0;
-      const tbScore = b.totalScore ?? 0;
+      const taScore = typeof a.totalScore === "number" ? a.totalScore : -1;
+      const tbScore = typeof b.totalScore === "number" ? b.totalScore : -1;
       if (taScore !== tbScore) return tbScore - taScore;
       const ra = typeof a.relevanceScore === "number" ? a.relevanceScore : -1;
       const rb = typeof b.relevanceScore === "number" ? b.relevanceScore : -1;

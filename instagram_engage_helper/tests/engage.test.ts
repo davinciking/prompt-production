@@ -11,7 +11,7 @@ import {
   parseInstagramExportHandles,
 } from "../lib/instagram.js";
 import { isAuthorized } from "../lib/security.js";
-import { buildDashboardState, computePostScores, MemoryEngageStore } from "../lib/store.js";
+import { applyPercentileScores, buildDashboardState, computePostScores, MemoryEngageStore } from "../lib/store.js";
 
 test("cleanUsername and cleanTag normalize inputs", () => {
   assert.equal(cleanUsername("  @DoctorAceBoogie "), "doctoraceboogie");
@@ -167,12 +167,44 @@ test("parseInstagramExportHandles supports Meta following.json, followers_1.json
   );
 });
 
-test("computePostScores calculates uncapped weighted interactionScore and combined totalScore", () => {
-  const res = computePostScores({ likeCount: 300, commentsCount: 20, relevanceScore: 92 });
+test("computePostScores calculates uncapped weighted interactionScore and applyPercentileScores computes 70/30 percentile totalScore", async () => {
+  const res = computePostScores({ likeCount: 300, commentsCount: 20 });
   assert.equal(res.likePoints, 300);
   assert.equal(res.commentPoints, 100);
   assert.equal(res.interactionScore, 400);
-  assert.equal(res.totalScore, 492);
+
+  const store = new MemoryEngageStore();
+  const config = loadConfig();
+  const pHighRel = await addManualPost(store, "https://www.instagram.com/p/highrel/", "u1", "fit");
+  const pViralLowRel = await addManualPost(store, "https://www.instagram.com/p/virallow/", "u2", "offtopic");
+  const pMid = await addManualPost(store, "https://www.instagram.com/p/mid/", "u3", "mid");
+
+  const a = (await store.getPost(pHighRel))!;
+  a.relevanceScore = 95;
+  a.likeCount = 10;
+  a.commentsCount = 0; // interaction = 10 -> 0%ile, rel -> 100%ile => total = 70.0
+  await store.savePost(a);
+
+  const b = (await store.getPost(pViralLowRel))!;
+  b.relevanceScore = 20;
+  b.likeCount = 50000;
+  b.commentsCount = 500; // interaction = 52500 -> 100%ile, rel -> 0%ile => total = 30.0
+  await store.savePost(b);
+
+  const c = (await store.getPost(pMid))!;
+  c.relevanceScore = 70;
+  c.likeCount = 500;
+  c.commentsCount = 10; // interaction = 550 -> 50%ile, rel -> 50%ile => total = 50.0
+  await store.savePost(c);
+
+  const state = await buildDashboardState(store, config);
+  assert.deepEqual(
+    state.posts.map((p) => p.id),
+    [pHighRel, pMid, pViralLowRel]
+  );
+  assert.equal(state.posts[0].totalScore, 70);
+  assert.equal(state.posts[1].totalScore, 50);
+  assert.equal(state.posts[2].totalScore, 30);
 });
 
 test("rejected posts are permanently excluded from dashboard state and not re-added", async () => {
