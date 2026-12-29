@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadConfig } from "../lib/config.js";
+import { generateWithFallback } from "../lib/gemini.js";
 import { addManualPost, addWatchedAccount, addWatchedHashtag, cleanTag, cleanUsername } from "../lib/instagram.js";
 import { isAuthorized } from "../lib/security.js";
 import { buildDashboardState, MemoryEngageStore } from "../lib/store.js";
@@ -89,4 +90,26 @@ test("buildDashboardState sorts pending posts by relevanceScore descending and p
     state.posts.map((p) => p.id),
     [pHigh, pLow, pUnscored]
   );
+});
+
+test("generateWithFallback switches to backup model on 503 high demand and returns a notice", async () => {
+  const calls: string[] = [];
+  const res = await generateWithFallback(
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    async (model) => {
+      calls.push(model);
+      if (model === "gemini-3.5-flash-lite") {
+        throw new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}');
+      }
+      return "ok-from-backup";
+    },
+    0
+  );
+
+  assert.equal(res.value, "ok-from-backup");
+  assert.equal(res.modelUsed, "gemini-3.5-flash");
+  assert.equal(res.usedBackup, true);
+  assert.ok(res.backupNotice && res.backupNotice.includes("gemini-3.5-flash"));
+  assert.deepEqual(calls, ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash"]);
 });

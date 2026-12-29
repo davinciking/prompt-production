@@ -44,33 +44,68 @@ async function fetchImageInlineData(post: QueuedPost): Promise<{ mimeType: strin
   }
 }
 
-function isTransientGeminiError(err: unknown): boolean {
+export function isFallbackWorthyGeminiError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return (
     msg.includes("503") ||
     msg.includes("429") ||
+    msg.includes("404") ||
     msg.includes("UNAVAILABLE") ||
     msg.includes("RESOURCE_EXHAUSTED") ||
-    msg.includes("high demand")
+    msg.includes("high demand") ||
+    msg.includes("overloaded")
   );
 }
 
-async function generateWithRetry<T>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> {
-  let lastErr: unknown;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+export interface FallbackResult<T> {
+  value: T;
+  modelUsed: string;
+  usedBackup: boolean;
+  backupNotice: string | null;
+}
+
+export async function generateWithFallback<T>(
+  primaryModel: string,
+  backupModel: string,
+  callForModel: (model: string) => Promise<T>,
+  retryDelayMs = 1200
+): Promise<FallbackResult<T>> {
+  let primaryErr: unknown;
+  for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      return await fn();
+      const value = await callForModel(primaryModel);
+      return { value, modelUsed: primaryModel, usedBackup: false, backupNotice: null };
     } catch (err) {
-      lastErr = err;
-      if (attempt < maxAttempts && isTransientGeminiError(err)) {
-        const delayMs = attempt * 1500;
-        await new Promise((r) => setTimeout(r, delayMs));
+      primaryErr = err;
+      if (attempt < 2 && isFallbackWorthyGeminiError(err)) {
+        if (retryDelayMs > 0) await new Promise((r) => setTimeout(r, retryDelayMs));
         continue;
       }
-      throw err;
+      break;
     }
   }
-  throw lastErr;
+
+  if (backupModel && backupModel !== primaryModel && isFallbackWorthyGeminiError(primaryErr)) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const value = await callForModel(backupModel);
+        return {
+          value,
+          modelUsed: backupModel,
+          usedBackup: true,
+          backupNotice: `Primary model (${primaryModel}) was experiencing high demand — switched to backup model ${backupModel}.`,
+        };
+      } catch (err) {
+        if (attempt < 2 && isFallbackWorthyGeminiError(err)) {
+          if (retryDelayMs > 0) await new Promise((r) => setTimeout(r, retryDelayMs));
+          continue;
+        }
+        throw err;
+      }
+    }
+  }
+
+  throw primaryErr;
 }
 
 export async function draftCommentsForPost(
@@ -78,7 +113,16 @@ export async function draftCommentsForPost(
   config: AppConfig,
   post: QueuedPost,
   force = false
-): Promise<{ postId: string; ok: boolean; skipped?: boolean; drafts?: CommentDraft[]; error?: string }> {
+): Promise<{
+  postId: string;
+  ok: boolean;
+  skipped?: boolean;
+  drafts?: CommentDraft[];
+  modelUsed?: string;
+  usedBackup?: boolean;
+  backupNotice?: string | null;
+  error?: string;
+}> {
   if (!config.geminiApiKey) {
     return {
       postId: post.id,
@@ -115,27 +159,30 @@ export async function draftCommentsForPost(
 
   try {
     const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
-    const response = await generateWithRetry(() =>
-      ai.models.generateContent({
-        model: config.geminiModel,
-        contents: [{ role: "user", parts }],
-        config: {
-          systemInstruction: ACE_OUTREACH_SYSTEM_INSTRUCTION,
-          temperature: 0.85,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                angle: { type: Type.STRING },
-                text: { type: Type.STRING },
+    const { value: response, modelUsed, usedBackup, backupNotice } = await generateWithFallback(
+      config.geminiModel,
+      config.geminiBackupModel,
+      (model) =>
+        ai.models.generateContent({
+          model,
+          contents: [{ role: "user", parts }],
+          config: {
+            systemInstruction: ACE_OUTREACH_SYSTEM_INSTRUCTION,
+            temperature: 0.85,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  angle: { type: Type.STRING },
+                  text: { type: Type.STRING },
+                },
+                required: ["angle", "text"],
               },
-              required: ["angle", "text"],
             },
           },
-        },
-      })
+        })
     );
 
     const parsed = JSON.parse(response.text ?? "[]") as Array<{ angle?: string; text?: string }>;
@@ -145,14 +192,14 @@ export async function draftCommentsForPost(
       .map((item) => ({
         angle: String(item.angle ?? "banter").trim().toLowerCase(),
         text: String(item.text ?? "").trim(),
-        model: config.geminiModel,
+        model: modelUsed,
         createdAt: now,
       }))
       .filter((d) => d.text.length > 0);
 
     post.drafts = drafts;
     await store.savePost(post);
-    return { postId: post.id, ok: true, drafts };
+    return { postId: post.id, ok: true, drafts, modelUsed, usedBackup, backupNotice };
   } catch (err) {
     return {
       postId: post.id,
@@ -178,12 +225,18 @@ export async function draftPendingPosts(store: EngageStore, config: AppConfig, l
 
   const results = [];
   let drafted = 0;
+  let usedBackup = false;
+  let backupNotice: string | null = null;
   for (const post of posts) {
     const res = await draftCommentsForPost(store, config, post, false);
     results.push(res);
     if (res.ok && !res.skipped) drafted += 1;
+    if (res.usedBackup && res.backupNotice) {
+      usedBackup = true;
+      backupNotice = res.backupNotice;
+    }
   }
-  return { ok: true, drafted, results };
+  return { ok: true, drafted, usedBackup, backupNotice, results };
 }
 
 const ACE_RELEVANCE_SYSTEM_INSTRUCTION = `You are a relevance curator for Ace (@doctoraceboogie), a 31-year-old streetwear curator, menswear archivist, and sports/culture commentator.
@@ -203,7 +256,14 @@ export async function scorePostsRelevance(
   store: EngageStore,
   config: AppConfig,
   options: { force?: boolean; limit?: number; postIds?: string[] } = {}
-): Promise<{ ok: boolean; scored: number; criteria: string; error?: string }> {
+): Promise<{
+  ok: boolean;
+  scored: number;
+  criteria: string;
+  usedBackup?: boolean;
+  backupNotice?: string | null;
+  error?: string;
+}> {
   const settings = await store.getSettings();
   const criteria = settings.relevanceCriteria;
 
@@ -238,6 +298,8 @@ export async function scorePostsRelevance(
   const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
   const batchSize = 20;
   let scored = 0;
+  let usedBackup = false;
+  let backupNotice: string | null = null;
   const now = new Date().toISOString();
 
   for (let i = 0; i < targets.length; i += batchSize) {
@@ -264,29 +326,37 @@ export async function scorePostsRelevance(
     ].join("\n");
 
     try {
-      const response = await generateWithRetry(() =>
-        ai.models.generateContent({
-          model: config.geminiModel,
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          config: {
-            systemInstruction: ACE_RELEVANCE_SYSTEM_INSTRUCTION,
-            temperature: 0.2,
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  id: { type: Type.STRING },
-                  score: { type: Type.INTEGER },
-                  reason: { type: Type.STRING },
+      const fb = await generateWithFallback(
+        config.geminiModel,
+        config.geminiBackupModel,
+        (model) =>
+          ai.models.generateContent({
+            model,
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            config: {
+              systemInstruction: ACE_RELEVANCE_SYSTEM_INSTRUCTION,
+              temperature: 0.2,
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING },
+                    score: { type: Type.INTEGER },
+                    reason: { type: Type.STRING },
+                  },
+                  required: ["id", "score", "reason"],
                 },
-                required: ["id", "score", "reason"],
               },
             },
-          },
-        })
+          })
       );
+      if (fb.usedBackup && fb.backupNotice) {
+        usedBackup = true;
+        backupNotice = fb.backupNotice;
+      }
+      const response = fb.value;
 
       const parsed = JSON.parse(response.text ?? "[]") as Array<{
         id?: string;
@@ -315,5 +385,5 @@ export async function scorePostsRelevance(
     }
   }
 
-  return { ok: true, scored, criteria };
+  return { ok: true, scored, criteria, usedBackup, backupNotice };
 }
