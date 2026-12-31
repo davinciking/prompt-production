@@ -1,14 +1,20 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import type { AppConfig } from "./config.js";
-import type {
-  CommentDraft,
-  DraftMediaMode,
-  EngageStore,
-  QueuedPost,
-  RubricExample,
-  TasteInterviewQuestion,
-  TasteInterviewState,
-  TasteInterviewTurn,
+import {
+  DEFAULT_RELEVANCE_CRITERIA,
+  DEFAULT_RUBRIC_NAME,
+  makeRubricId,
+  recordPostGrade,
+  type CommentDraft,
+  type DraftMediaMode,
+  type EngageStore,
+  type QueuedPost,
+  type RubricExample,
+  type RubricSource,
+  type RubricVersion,
+  type TasteInterviewQuestion,
+  type TasteInterviewState,
+  type TasteInterviewTurn,
 } from "./store.js";
 
 /**
@@ -343,6 +349,144 @@ SCORING RUBRIC:
 Return ONLY a valid JSON array with one object per input post:
   { "id": "<exact post id>", "score": <integer 0-100>, "reason": "<short 4-10 word reason>" }`;
 
+function fallbackRubricName(criteria: string): string {
+  const trimmed = String(criteria || "").trim();
+  if (!trimmed || trimmed === DEFAULT_RELEVANCE_CRITERIA.trim()) {
+    return DEFAULT_RUBRIC_NAME;
+  }
+  const words = trimmed
+    .replace(/[^a-zA-Z0-9\s&/-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 2)
+    .slice(0, 4);
+  if (words.length === 0) return "Custom Relevance Rubric";
+  return words.map((w) => w[0].toUpperCase() + w.slice(1)).join(" ").slice(0, 56);
+}
+
+export async function generateRubricName(
+  config: AppConfig,
+  criteria: string,
+  summary = ""
+): Promise<string> {
+  const trimmed = String(criteria || "").trim();
+  if (!trimmed || trimmed === DEFAULT_RELEVANCE_CRITERIA.trim()) {
+    return DEFAULT_RUBRIC_NAME;
+  }
+  if (!config.geminiApiKey) {
+    return fallbackRubricName(trimmed);
+  }
+  try {
+    const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+    const prompt = [
+      "Generate a short, memorable 2-to-5 word title for this Instagram relevance grading rubric.",
+      "Do not include quotes, colons, version numbers, or the word 'Rubric'.",
+      summary ? `Summary: ${summary.slice(0, 300)}` : "",
+      `Criteria: ${trimmed.slice(0, 900)}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const fb = await generateWithFallback(
+      config.geminiModel,
+      config.geminiBackupModel,
+      (model) =>
+        ai.models.generateContent({
+          model,
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          config: {
+            temperature: 0.4,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                name: { type: Type.STRING },
+              },
+              required: ["name"],
+            },
+          },
+        })
+    );
+    const parsed = JSON.parse(fb.value.text ?? "{}") as { name?: string };
+    const clean = String(parsed.name ?? "")
+      .replace(/^["'`]+|["'`]+$/g, "")
+      .trim()
+      .slice(0, 56);
+    return clean || fallbackRubricName(trimmed);
+  } catch {
+    return fallbackRubricName(trimmed);
+  }
+}
+
+export async function saveRubricVersion(
+  store: EngageStore,
+  config: AppConfig,
+  input: {
+    name?: string;
+    criteria: string;
+    summary?: string;
+    examples?: RubricExample[];
+    source: RubricSource;
+    createdAt?: string;
+  }
+): Promise<RubricVersion> {
+  const criteria = String(input.criteria || "").trim().slice(0, 1500) || DEFAULT_RELEVANCE_CRITERIA;
+  const summary = String(input.summary || "").trim();
+  const rawName = String(input.name || "").replace(/^["'`]+|["'`]+$/g, "").trim().slice(0, 56);
+  const name = rawName || (await generateRubricName(config, criteria, summary));
+  const version: RubricVersion = {
+    id: makeRubricId(),
+    name,
+    criteria,
+    summary,
+    examples: Array.isArray(input.examples) ? input.examples : [],
+    source: input.source,
+    createdAt: input.createdAt || new Date().toISOString(),
+  };
+  await store.saveRubric(version);
+  return version;
+}
+
+export async function ensureActiveRubric(
+  store: EngageStore,
+  config: AppConfig
+): Promise<RubricVersion> {
+  const settings = await store.getSettings();
+  const criteria = (settings.relevanceCriteria || DEFAULT_RELEVANCE_CRITERIA).trim();
+
+  if (settings.activeRubricId) {
+    const existing = await store.getRubric(settings.activeRubricId);
+    if (existing && existing.criteria.trim() === criteria) {
+      return existing;
+    }
+  }
+
+  const all = await store.listRubrics();
+  const match = all.find((r) => r.criteria.trim() === criteria);
+  if (match) {
+    await store.saveSettings({
+      ...settings,
+      activeRubricId: match.id,
+      activeRubricName: match.name,
+    });
+    return match;
+  }
+
+  const source: RubricSource =
+    criteria === DEFAULT_RELEVANCE_CRITERIA.trim() ? "default" : "manual";
+  const created = await saveRubricVersion(store, config, {
+    criteria,
+    summary: settings.tasteSummary || "",
+    examples: settings.rubricExamples ?? [],
+    source,
+  });
+  await store.saveSettings({
+    ...settings,
+    activeRubricId: created.id,
+    activeRubricName: created.name,
+  });
+  return created;
+}
+
 export async function scorePostsRelevance(
   store: EngageStore,
   config: AppConfig,
@@ -351,6 +495,8 @@ export async function scorePostsRelevance(
   ok: boolean;
   scored: number;
   criteria: string;
+  rubricId?: string;
+  rubricName?: string;
   usedBackup?: boolean;
   backupNotice?: string | null;
   error?: string;
@@ -367,6 +513,8 @@ export async function scorePostsRelevance(
     };
   }
 
+  const activeRubric = await ensureActiveRubric(store, config);
+
   const force = Boolean(options.force);
   const limit = Math.min(120, Math.max(1, options.limit ?? 60));
   const idFilter = options.postIds ? new Set(options.postIds) : null;
@@ -374,7 +522,8 @@ export async function scorePostsRelevance(
   const allPosts = await store.listPosts();
   const targets = allPosts
     .filter((p) => {
-      if (p.status !== "pending") return false;
+      if (p.status === "rejected") return false;
+      if (!idFilter && p.status !== "pending") return false;
       if (idFilter && !idFilter.has(p.id)) return false;
       if (!force && typeof p.relevanceScore === "number") return false;
       return true;
@@ -383,7 +532,7 @@ export async function scorePostsRelevance(
     .slice(0, limit);
 
   if (targets.length === 0) {
-    return { ok: true, scored: 0, criteria };
+    return { ok: true, scored: 0, criteria, rubricId: activeRubric.id, rubricName: activeRubric.name };
   }
 
   const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
@@ -460,9 +609,13 @@ export async function scorePostsRelevance(
         if (!post) continue;
         const rawScore = Number(item.score);
         if (!Number.isFinite(rawScore)) continue;
-        post.relevanceScore = Math.max(0, Math.min(100, Math.round(rawScore)));
-        post.relevanceReason = String(item.reason ?? "").trim().slice(0, 120);
-        post.relevanceScoredAt = now;
+        recordPostGrade(post, {
+          rubricId: activeRubric.id,
+          rubricName: activeRubric.name,
+          score: Math.max(0, Math.min(100, Math.round(rawScore))),
+          reason: String(item.reason ?? "").trim().slice(0, 120),
+          gradedAt: now,
+        });
         await store.savePost(post);
         scored += 1;
       }
@@ -471,12 +624,22 @@ export async function scorePostsRelevance(
         ok: false,
         scored,
         criteria,
+        rubricId: activeRubric.id,
+        rubricName: activeRubric.name,
         error: err instanceof Error ? err.message : String(err),
       };
     }
   }
 
-  return { ok: true, scored, criteria, usedBackup, backupNotice };
+  return {
+    ok: true,
+    scored,
+    criteria,
+    rubricId: activeRubric.id,
+    rubricName: activeRubric.name,
+    usedBackup,
+    backupNotice,
+  };
 }
 
 const ACE_TASTE_SYNTHESIS_SYSTEM_INSTRUCTION = `You are the Creative Director & Taste Architect for Ace (@doctoraceboogie), a 31-year-old streetwear curator, menswear archivist, and sports/culture tastemaker.
@@ -492,7 +655,8 @@ Analyze what actually appears in the images AND captions:
 - Color palette, photography mood & energy
 - Cultural lanes (sports tunnel style, archival menswear, underground labels, sneaker culture, workwear, etc.)
 
-Return ONLY valid JSON with two fields:
+Return ONLY valid JSON with three fields:
+- "rubricName": A crisp, memorable 2-5 word title for this rubric (no quotes or the word "Rubric").
 - "visualSummary": 2-3 punchy sentences summarizing the visual taste DNA you observed across the picks.
 - "relevanceCriteria": A concrete, high-signal grading rubric (400-950 characters) stating specifically what Ace wants to comment on (85-100 bullseye traits, 60-84 adjacent traits, and what to penalize/skip).`;
 
@@ -587,16 +751,18 @@ export async function synthesizeTasteFromPicks(
             responseSchema: {
               type: Type.OBJECT,
               properties: {
+                rubricName: { type: Type.STRING },
                 visualSummary: { type: Type.STRING },
                 relevanceCriteria: { type: Type.STRING },
               },
-              required: ["visualSummary", "relevanceCriteria"],
+              required: ["rubricName", "visualSummary", "relevanceCriteria"],
             },
           },
         })
     );
 
     const parsed = JSON.parse(response.text ?? "{}") as {
+      rubricName?: string;
       visualSummary?: string;
       relevanceCriteria?: string;
     };
@@ -607,8 +773,20 @@ export async function synthesizeTasteFromPicks(
     }
 
     const now = new Date().toISOString();
+    const existingSettings = await store.getSettings();
+    const rubric = await saveRubricVersion(store, config, {
+      name: parsed.rubricName,
+      criteria,
+      summary: visualSummary,
+      examples: existingSettings.rubricExamples ?? [],
+      source: "synthesize",
+      createdAt: now,
+    });
     await store.saveSettings({
-      relevanceCriteria: criteria,
+      ...existingSettings,
+      relevanceCriteria: rubric.criteria,
+      activeRubricId: rubric.id,
+      activeRubricName: rubric.name,
       updatedAt: now,
       tastePickIds: uniqueIds,
       tasteSummary: visualSummary,
@@ -648,6 +826,7 @@ CRITICAL RULES:
    - After every answer, update:
      * "learnedNote": 1 crisp sentence saying what you observed from their picks/answer.
      * "exampleLabel": A short 2-4 word tag describing what any posts picked in THIS turn represent (e.g. "Core Vibe", "Style Benchmark", "Off-Brand / Skip").
+     * "draftName": A short, memorable 2-5 word title for this rubric based purely on the discovered taste (no quotes or the word "Rubric").
      * "draftSummary": 2-3 sentences summarizing the creator's discovered visual & topical taste DNA.
      * "draftRubric": A concrete, structured 0-100 Relevance Grading Rubric (450-1200 chars) specifying 85-100 Bullseye signals, 60-84 Solid signals, and 0-39 Low/Skip signals.
 6. COMPLETION:
@@ -767,6 +946,7 @@ export async function startTasteInterview(
     updatedAt: now,
     turns: [],
     currentQuestion: firstQuestion,
+    draftName: "",
     draftRubric: "",
     draftSummary: "",
     rubricExamples: [],
@@ -912,6 +1092,7 @@ export async function advanceTasteInterview(
               properties: {
                 learnedNote: { type: Type.STRING },
                 exampleLabel: { type: Type.STRING },
+                draftName: { type: Type.STRING },
                 draftSummary: { type: Type.STRING },
                 draftRubric: { type: Type.STRING },
                 isComplete: { type: Type.BOOLEAN },
@@ -932,7 +1113,7 @@ export async function advanceTasteInterview(
                   },
                 },
               },
-              required: ["learnedNote", "draftSummary", "draftRubric", "isComplete"],
+              required: ["learnedNote", "draftName", "draftSummary", "draftRubric", "isComplete"],
             },
           },
         })
@@ -968,6 +1149,7 @@ export async function advanceTasteInterview(
       currentQuestion: isComplete
         ? null
         : normalizeQuestion(parsed.nextQuestion, turnCount + 1, hasImagePosts),
+      draftName: String(parsed.draftName ?? interview.draftName ?? "").replace(/^["'`]+|["'`]+$/g, "").trim().slice(0, 56),
       draftRubric: String(parsed.draftRubric ?? interview.draftRubric).trim().slice(0, 1500),
       draftSummary: String(parsed.draftSummary ?? interview.draftSummary).trim(),
       rubricExamples,

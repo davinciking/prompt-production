@@ -121,6 +121,94 @@ export function applyPercentileScores(posts: QueuedPost[]): void {
   }
 }
 
+export interface PostRelevanceGrade {
+  id: string;
+  rubricId: string;
+  rubricName: string;
+  score: number;
+  reason: string;
+  gradedAt: string;
+}
+
+export type RubricSource = "default" | "taste_architect" | "synthesize" | "manual" | "legacy";
+
+export interface RubricVersion {
+  id: string;
+  name: string;
+  criteria: string;
+  summary: string;
+  examples: RubricExample[];
+  source: RubricSource;
+  createdAt: string;
+}
+
+export function makeRubricId(): string {
+  return `rubric_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function makeGradeId(): string {
+  return `grade_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/**
+ * Records a new relevance grade on a post, preserving any prior pre-history grade
+ * and setting the new grade as the post's active relevance score.
+ */
+export function recordPostGrade(
+  post: QueuedPost,
+  grade: Omit<PostRelevanceGrade, "id"> & { id?: string }
+): PostRelevanceGrade {
+  const existing: PostRelevanceGrade[] = Array.isArray(post.relevanceHistory)
+    ? [...post.relevanceHistory]
+    : [];
+
+  if (existing.length === 0 && typeof post.relevanceScore === "number" && post.relevanceScoredAt) {
+    existing.push({
+      id: post.relevanceGradeId || makeGradeId(),
+      rubricId: post.relevanceRubricId || "legacy",
+      rubricName: post.relevanceRubricName || "Previous Rubric",
+      score: post.relevanceScore,
+      reason: post.relevanceReason || "",
+      gradedAt: post.relevanceScoredAt,
+    });
+  }
+
+  const entry: PostRelevanceGrade = {
+    id: grade.id || makeGradeId(),
+    rubricId: grade.rubricId,
+    rubricName: grade.rubricName,
+    score: grade.score,
+    reason: grade.reason,
+    gradedAt: grade.gradedAt,
+  };
+
+  post.relevanceHistory = [entry, ...existing].slice(0, 25);
+  post.relevanceScore = entry.score;
+  post.relevanceReason = entry.reason;
+  post.relevanceScoredAt = entry.gradedAt;
+  post.relevanceRubricId = entry.rubricId;
+  post.relevanceRubricName = entry.rubricName;
+  post.relevanceGradeId = entry.id;
+  return entry;
+}
+
+/**
+ * Switches a post's active relevance score to a previously recorded historical grade.
+ */
+export function selectPostGrade(post: QueuedPost, gradeId: string): PostRelevanceGrade | null {
+  const history = Array.isArray(post.relevanceHistory) ? post.relevanceHistory : [];
+  const found = history.find((g) => g.id === gradeId);
+  if (!found) return null;
+
+  post.relevanceScore = found.score;
+  post.relevanceReason = found.reason;
+  post.relevanceScoredAt = found.gradedAt;
+  post.relevanceRubricId = found.rubricId;
+  post.relevanceRubricName = found.rubricName;
+  post.relevanceGradeId = found.id;
+  return found;
+}
+
 export interface QueuedPost {
   id: string;
   sourceType: PostSourceType;
@@ -145,6 +233,10 @@ export interface QueuedPost {
   relevanceScore?: number | null;
   relevanceReason?: string;
   relevanceScoredAt?: string | null;
+  relevanceRubricId?: string | null;
+  relevanceRubricName?: string | null;
+  relevanceGradeId?: string | null;
+  relevanceHistory?: PostRelevanceGrade[];
   interactionScore?: number;
   relevancePercentile?: number | null;
   interactionPercentile?: number | null;
@@ -192,6 +284,7 @@ export interface TasteInterviewState {
   updatedAt: string;
   turns: TasteInterviewTurn[];
   currentQuestion: TasteInterviewQuestion | null;
+  draftName?: string;
   draftRubric: string;
   draftSummary: string;
   rubricExamples: RubricExample[];
@@ -202,6 +295,8 @@ export interface TasteInterviewState {
 export interface EngageSettings {
   relevanceCriteria: string;
   updatedAt: string;
+  activeRubricId?: string;
+  activeRubricName?: string;
   tastePickIds?: string[];
   tasteSummary?: string;
   rubricExamples?: RubricExample[];
@@ -212,11 +307,14 @@ export interface EngageSettings {
 export const DEFAULT_RELEVANCE_CRITERIA =
   "Sports culture (NBA/NFL tunnel fits, athlete style, athletics), menswear & streetwear fashion, fit checks (silhouette, proportions, drape, tailoring, heavyweight fabrics, workwear, selvedge denim), and sneakers/footwear culture.";
 
+export const DEFAULT_RUBRIC_NAME = "Default Streetwear & Sports Culture";
+
 export interface DashboardState {
   posts: QueuedPost[];
   accounts: WatchedAccount[];
   hashtags: WatchedHashtag[];
   settings: EngageSettings;
+  rubrics: RubricVersion[];
   stats: {
     pending: number;
     doneToday: number;
@@ -249,12 +347,17 @@ export interface EngageStore {
 
   getSettings(): Promise<EngageSettings>;
   saveSettings(settings: EngageSettings): Promise<void>;
+
+  getRubric(rubricId: string): Promise<RubricVersion | null>;
+  saveRubric(rubric: RubricVersion): Promise<void>;
+  listRubrics(): Promise<RubricVersion[]>;
 }
 
 const ACCOUNTS_KEY = "ace:engage:accounts";
 const HASHTAGS_KEY = "ace:engage:hashtags";
 const POSTS_KEY = "ace:engage:posts";
 const SETTINGS_KEY = "ace:engage:settings";
+const RUBRICS_KEY = "ace:engage:rubrics";
 
 function parseJson<T>(raw: unknown): T | null {
   if (raw == null) return null;
@@ -359,12 +462,29 @@ export class UpstashEngageStore implements EngageStore {
   async saveSettings(settings: EngageSettings): Promise<void> {
     await this.redis.set(SETTINGS_KEY, JSON.stringify(settings));
   }
+
+  async getRubric(rubricId: string): Promise<RubricVersion | null> {
+    return parseJson<RubricVersion>(await this.redis.hget(RUBRICS_KEY, rubricId));
+  }
+
+  async saveRubric(rubric: RubricVersion): Promise<void> {
+    await this.redis.hset(RUBRICS_KEY, { [rubric.id]: JSON.stringify(rubric) });
+  }
+
+  async listRubrics(): Promise<RubricVersion[]> {
+    const map = await this.redis.hgetall<Record<string, unknown>>(RUBRICS_KEY);
+    if (!map) return [];
+    return Object.values(map)
+      .map((v) => parseJson<RubricVersion>(v))
+      .filter((x): x is RubricVersion => Boolean(x));
+  }
 }
 
 export class MemoryEngageStore implements EngageStore {
   private readonly accounts = new Map<string, WatchedAccount>();
   private readonly hashtags = new Map<string, WatchedHashtag>();
   private readonly posts = new Map<string, QueuedPost>();
+  private readonly rubrics = new Map<string, RubricVersion>();
   private settings: EngageSettings = {
     relevanceCriteria: DEFAULT_RELEVANCE_CRITERIA,
     updatedAt: "",
@@ -426,6 +546,18 @@ export class MemoryEngageStore implements EngageStore {
   async saveSettings(settings: EngageSettings): Promise<void> {
     this.settings = { ...settings };
   }
+
+  async getRubric(rubricId: string): Promise<RubricVersion | null> {
+    return this.rubrics.get(rubricId) ?? null;
+  }
+
+  async saveRubric(rubric: RubricVersion): Promise<void> {
+    this.rubrics.set(rubric.id, rubric);
+  }
+
+  async listRubrics(): Promise<RubricVersion[]> {
+    return [...this.rubrics.values()];
+  }
 }
 
 let cachedMemoryStore: MemoryEngageStore | null = null;
@@ -446,12 +578,15 @@ export function createStore(config: Pick<AppConfig, "redisUrl" | "redisToken">):
 const STATUS_ORDER: Record<PostStatus, number> = { pending: 0, done: 1, skipped: 2, rejected: 3 };
 
 export async function buildDashboardState(store: EngageStore, config: AppConfig): Promise<DashboardState> {
-  const [accounts, hashtags, posts, settings] = await Promise.all([
+  const [accounts, hashtags, posts, settings, rubrics] = await Promise.all([
     store.listAccounts(),
     store.listHashtags(),
     store.listPosts(),
     store.getSettings(),
+    store.listRubrics(),
   ]);
+
+  rubrics.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
 
   const relRank: Record<Relationship, number> = { follower: 0, following: 1, non_follower: 2 };
   accounts.sort((a, b) => {
@@ -494,6 +629,7 @@ export async function buildDashboardState(store: EngageStore, config: AppConfig)
     accounts,
     hashtags,
     settings,
+    rubrics,
     stats: { pending, doneToday, doneTotal },
     config: {
       igUsername: config.igUsername,
