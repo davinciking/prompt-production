@@ -9,7 +9,11 @@ export async function POST(request: Request): Promise<Response> {
     return unauthorizedResponse();
   }
   try {
-    const body = (await request.json().catch(() => ({}))) as { postId?: string; limit?: number };
+    const body = (await request.json().catch(() => ({}))) as {
+      postId?: string;
+      limit?: number;
+      status?: "pending" | "saved";
+    };
     const store = createStore(config);
 
     let result;
@@ -21,7 +25,7 @@ export async function POST(request: Request): Promise<Response> {
       result = await draftCommentsForPost(store, config, post, true);
     } else {
       const limit = Math.min(20, Math.max(1, Number(body.limit ?? 8) || 8));
-      result = await draftPendingPosts(store, config, limit);
+      result = await draftPendingPosts(store, config, limit, body.status);
     }
 
     const state = await buildDashboardState(store, config);

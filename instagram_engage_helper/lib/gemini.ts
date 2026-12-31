@@ -306,7 +306,12 @@ export async function draftCommentsForPost(
   }
 }
 
-export async function draftPendingPosts(store: EngageStore, config: AppConfig, limit = 8) {
+export async function draftPendingPosts(
+  store: EngageStore,
+  config: AppConfig,
+  limit = 8,
+  statusFilter?: "pending" | "saved"
+) {
   if (!config.geminiApiKey) {
     return {
       ok: false,
@@ -316,8 +321,18 @@ export async function draftPendingPosts(store: EngageStore, config: AppConfig, l
   }
 
   const posts = (await store.listPosts())
-    .filter((p) => p.status === "pending" && p.drafts.length === 0)
-    .sort((a, b) => (b.timestamp || b.fetchedAt).localeCompare(a.timestamp || a.fetchedAt))
+    .filter((p) => {
+      if (p.drafts.length > 0) return false;
+      if (statusFilter) return p.status === statusFilter;
+      return p.status === "saved" || p.status === "pending";
+    })
+    .sort((a, b) => {
+      // Prioritize saved queue posts first when drafting generally
+      const sa = a.status === "saved" ? 0 : 1;
+      const sb = b.status === "saved" ? 0 : 1;
+      if (sa !== sb) return sa - sb;
+      return (b.timestamp || b.fetchedAt).localeCompare(a.timestamp || a.fetchedAt);
+    })
     .slice(0, limit);
 
   const results = [];
@@ -523,7 +538,7 @@ export async function scorePostsRelevance(
   const targets = allPosts
     .filter((p) => {
       if (p.status === "rejected") return false;
-      if (!idFilter && p.status !== "pending") return false;
+      if (!idFilter && p.status !== "pending" && p.status !== "saved") return false;
       if (idFilter && !idFilter.has(p.id)) return false;
       if (!force && typeof p.relevanceScore === "number") return false;
       return true;

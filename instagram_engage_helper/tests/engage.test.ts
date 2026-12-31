@@ -300,3 +300,36 @@ test("historical rubrics and per-post grade history support multiple grades and 
   const updatedSettings = await store.getSettings();
   assert.equal(updatedSettings.activeRubricId, active.id);
 });
+
+test("saved queue status is tracked in stats, prioritized before pending, and keeps percentiles", async () => {
+  const store = new MemoryEngageStore();
+  const config = loadConfig();
+
+  const p1 = await addManualPost(store, "https://www.instagram.com/p/save1/", "u1", "Great fit");
+  const p2 = await addManualPost(store, "https://www.instagram.com/p/pend1/", "u2", "Another fit");
+  const p3 = await addManualPost(store, "https://www.instagram.com/p/skip1/", "u3", "Passed post");
+
+  const post1 = (await store.getPost(p1))!;
+  post1.status = "saved";
+  post1.relevanceScore = 90;
+  post1.likeCount = 100;
+  await store.savePost(post1);
+
+  const post2 = (await store.getPost(p2))!;
+  post2.relevanceScore = 70;
+  post2.likeCount = 50;
+  await store.savePost(post2);
+
+  const post3 = (await store.getPost(p3))!;
+  post3.status = "skipped";
+  await store.savePost(post3);
+
+  const state = await buildDashboardState(store, config);
+  assert.equal(state.stats.saved, 1);
+  assert.equal(state.stats.pending, 1);
+  assert.equal(state.posts[0].id, p1);
+  assert.equal(state.posts[0].status, "saved");
+  assert.equal(typeof state.posts[0].totalScore, "number");
+  assert.equal(state.posts[1].id, p2);
+  assert.equal(state.posts[2].id, p3);
+});
