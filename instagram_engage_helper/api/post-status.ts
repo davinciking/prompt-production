@@ -50,7 +50,7 @@ export async function POST(request: Request): Promise<Response> {
     if (!postId) {
       return Response.json({ ok: false, error: "postId is required" }, { status: 400 });
     }
-    if (!["pending", "done", "skipped", "rejected"].includes(status)) {
+    if (!["pending", "saved", "done", "skipped", "rejected"].includes(status)) {
       return Response.json({ ok: false, error: "Invalid status" }, { status: 400 });
     }
 

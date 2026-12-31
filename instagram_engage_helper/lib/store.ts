@@ -4,7 +4,7 @@ import type { AppConfig } from "./config.js";
 export type Relationship = "follower" | "following" | "non_follower";
 export type AccountSource = "auto_commenter" | "manual" | "import";
 export type PostSourceType = "follower" | "following" | "non_follower" | "hashtag" | "manual";
-export type PostStatus = "pending" | "done" | "skipped" | "rejected";
+export type PostStatus = "pending" | "saved" | "done" | "skipped" | "rejected";
 
 export interface WatchedAccount {
   username: string;
@@ -101,15 +101,14 @@ export function applyPercentileScores(posts: QueuedPost[]): void {
     p.totalScore = null;
   }
 
-  const gradedPending = posts.filter(
-    (p) => p.status === "pending" && typeof p.relevanceScore === "number"
-  );
-  if (gradedPending.length === 0) return;
+  const activePosts = posts.filter((p) => p.status === "pending" || p.status === "saved");
+  const gradedActive = activePosts.filter((p) => typeof p.relevanceScore === "number");
+  if (gradedActive.length === 0) return;
 
-  const relPool = gradedPending.map((p) => p.relevanceScore as number);
-  const intPool = gradedPending.map((p) => p.interactionScore ?? 0);
+  const relPool = gradedActive.map((p) => p.relevanceScore as number);
+  const intPool = activePosts.map((p) => p.interactionScore ?? 0);
 
-  for (const p of gradedPending) {
+  for (const p of gradedActive) {
     const relPct = computePercentile(p.relevanceScore as number, relPool);
     const intPct = computePercentile(p.interactionScore ?? 0, intPool);
     p.relevancePercentile = relPct;
@@ -317,6 +316,7 @@ export interface DashboardState {
   rubrics: RubricVersion[];
   stats: {
     pending: number;
+    saved: number;
     doneToday: number;
     doneTotal: number;
   };
@@ -575,7 +575,7 @@ export function createStore(config: Pick<AppConfig, "redisUrl" | "redisToken">):
   return cachedMemoryStore;
 }
 
-const STATUS_ORDER: Record<PostStatus, number> = { pending: 0, done: 1, skipped: 2, rejected: 3 };
+const STATUS_ORDER: Record<PostStatus, number> = { saved: 0, pending: 1, done: 2, skipped: 3, rejected: 4 };
 
 export async function buildDashboardState(store: EngageStore, config: AppConfig): Promise<DashboardState> {
   const [accounts, hashtags, posts, settings, rubrics] = await Promise.all([
@@ -605,8 +605,11 @@ export async function buildDashboardState(store: EngageStore, config: AppConfig)
     const sa = STATUS_ORDER[a.status] ?? 3;
     const sb = STATUS_ORDER[b.status] ?? 3;
     if (sa !== sb) return sa - sb;
-    // Within pending posts (and each discovery channel tab), sort by 70/30 percentile totalScore descending
-    if (a.status === "pending" && b.status === "pending") {
+    // Within active posts (saved or pending), sort by 70/30 percentile totalScore descending
+    if (
+      (a.status === "pending" || a.status === "saved") &&
+      (b.status === "pending" || b.status === "saved")
+    ) {
       const taScore = typeof a.totalScore === "number" ? a.totalScore : -1;
       const tbScore = typeof b.totalScore === "number" ? b.totalScore : -1;
       if (taScore !== tbScore) return tbScore - taScore;
@@ -621,6 +624,7 @@ export async function buildDashboardState(store: EngageStore, config: AppConfig)
 
   const todayPrefix = new Date().toISOString().slice(0, 10);
   const pending = visiblePosts.filter((p) => p.status === "pending").length;
+  const saved = visiblePosts.filter((p) => p.status === "saved").length;
   const doneTotal = visiblePosts.filter((p) => p.status === "done").length;
   const doneToday = visiblePosts.filter((p) => p.status === "done" && (p.actedAt ?? "").startsWith(todayPrefix)).length;
 
@@ -630,7 +634,7 @@ export async function buildDashboardState(store: EngageStore, config: AppConfig)
     hashtags,
     settings,
     rubrics,
-    stats: { pending, doneToday, doneTotal },
+    stats: { pending, saved, doneToday, doneTotal },
     config: {
       igUsername: config.igUsername,
       hasIgToken: Boolean(config.igAccessToken),
