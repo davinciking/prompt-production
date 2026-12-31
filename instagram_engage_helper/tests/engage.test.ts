@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadConfig } from "../lib/config.js";
-import { ensureActiveRubric, fetchMediaPartsForPost, generateWithFallback, saveRubricVersion } from "../lib/gemini.js";
+import {
+  ensureActiveRubric,
+  fetchMediaPartsForPost,
+  generateWithFallback,
+  normalizeTasteV2Question,
+  saveRubricVersion,
+} from "../lib/gemini.js";
 import {
   addManualPost,
   addWatchedAccount,
@@ -332,4 +338,31 @@ test("saved queue status is tracked in stats, prioritized before pending, and ke
   assert.equal(typeof state.posts[0].totalScore, "number");
   assert.equal(state.posts[1].id, p2);
   assert.equal(state.posts[2].id, p3);
+});
+
+test("normalizeTasteV2Question validates rank/classify postIds and fills diverse candidates", () => {
+  const candidates = [
+    { id: "p1", authorUsername: "a1" },
+    { id: "p2", authorUsername: "a2" },
+    { id: "p3", authorUsername: "a3" },
+    { id: "p4", authorUsername: "a4" },
+    { id: "p5", authorUsername: "a5" },
+  ] as any[];
+
+  const qRank = normalizeTasteV2Question(
+    { type: "rank", prompt: "Rank these fits", postIds: ["p2", "invalid_id", "p4", "p1"] },
+    1,
+    candidates
+  );
+  assert.equal(qRank.type, "rank");
+  assert.deepEqual(qRank.postIds, ["p2", "p4", "p1"]);
+
+  const qClassify = normalizeTasteV2Question(
+    { type: "classify", postIds: ["bogus"] },
+    2,
+    candidates
+  );
+  assert.equal(qClassify.type, "classify");
+  assert.equal(qClassify.postIds.length, 5);
+  assert.equal(new Set(qClassify.postIds).size, 5);
 });
