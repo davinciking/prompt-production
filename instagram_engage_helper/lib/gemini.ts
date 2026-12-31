@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import type { AppConfig } from "./config.js";
+import { fetchAccountsBatch } from "./instagram.js";
 import {
   DEFAULT_RELEVANCE_CRITERIA,
   DEFAULT_RUBRIC_NAME,
@@ -15,6 +16,9 @@ import {
   type TasteInterviewQuestion,
   type TasteInterviewState,
   type TasteInterviewTurn,
+  type TasteV2Question,
+  type TasteV2State,
+  type TasteV2Turn,
 } from "./store.js";
 
 /**
@@ -1181,5 +1185,647 @@ export async function advanceTasteInterview(
     return { ok: true, interview: nextInterview, imagesAnalyzed, usedBackup, backupNotice };
   } catch (err) {
     return { ok: false, imagesAnalyzed, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/* ==================== TASTE ARCHITECT V2: ACTIVE VISUAL CALIBRATION ==================== */
+
+const TASTE_V2_SYSTEM_INSTRUCTION = `You are an active-learning Taste Architect for Ace (@doctoraceboogie). Your goal is to discover EXACTLY what Ace likes to comment on by asking a sequence of crisp visual calibration questions using recent posts from accounts Ace follows.
+
+Each question MUST be one of two types:
+1. "rank": Select X = 3 to 5 posts from the candidate pool and ask the user to rank them from #1 (most likely to comment on) to #X (least likely to comment on).
+2. "classify": Select X = 3 to 6 posts from the candidate pool and ask the user to classify each post as "Comment" or "Pass".
+
+ACTIVE LEARNING STRATEGY:
+- Choose X (between 3 and 6, varying X per question as helpful) and pick the EXACT post IDs from the provided candidate list that maximize information gain and narrow down the rubric boundary!
+- Early turns: pick diverse styles/topics to map out broad clusters.
+- Middle/later turns: pick subtle edge cases, near-misses, and contrasting pairs within promising themes to sharpen the exact line between a 90+ bullseye and a pass.
+- Prefer picking from different creators in a single question unless contrasting two posts from the same creator is specifically informative.
+- If the candidate pool lacks enough good/diverse posts to test your next hypothesis, set "needMorePosts": true (while still selecting the best available IDs as a fallback).
+- After each turn, update:
+  * "learnedNote": 1 crisp sentence summarizing what this turn revealed.
+  * "positiveLabel": Short 2-4 word tag for top-ranked / Comment posts from this turn.
+  * "negativeLabel": Short 2-4 word tag for bottom-ranked / Pass posts from this turn.
+  * "draftName": Short memorable 2-5 word title for this rubric (no quotes or the word "Rubric").
+  * "draftSummary": 2-3 punchy sentences describing Ace's discovered commenting taste.
+  * "draftRubric": Structured 0-100 Relevance Grading Rubric (450-1200 chars) specifying 85-100 Bullseye signals, 60-84 Solid signals, and 0-39 Pass/Skip signals.
+- Set "readyForReview": true once the rubric sharply distinguishes what Ace comments on vs. passes on (typically after 4 to 6 turns; never before turn 3). When "readyForReview" is true, the UI will show the rubric to the user and ask if it's done or needs to narrow down further.
+
+Return ONLY valid JSON matching the schema.`;
+
+async function getTasteV2CandidatePool(
+  store: EngageStore,
+  config: AppConfig,
+  seenIds: Set<string>,
+  forceFetch = false
+): Promise<{ candidates: QueuedPost[]; autoFetchedPosts: number }> {
+  let posts = await store.listPosts();
+  const countUnseenFollowed = (all: QueuedPost[]) =>
+    all.filter((p) => isPickableImagePost(p) && p.sourceType === "following" && !seenIds.has(p.id));
+
+  let autoFetchedPosts = 0;
+  if ((forceFetch || countUnseenFollowed(posts).length < 10) && config.igAccessToken) {
+    try {
+      const batch = await fetchAccountsBatch(store, config, {
+        relationship: "following",
+        maxAccounts: 12,
+        perAccount: 4,
+      });
+      autoFetchedPosts = batch.totalNewPosts;
+      if (autoFetchedPosts > 0) {
+        posts = await store.listPosts();
+      }
+    } catch {
+      // Non-fatal: continue with already-cached posts
+    }
+  }
+
+  const sortRecent = (a: QueuedPost, b: QueuedPost) =>
+    (b.timestamp || b.fetchedAt || "").localeCompare(a.timestamp || a.fetchedAt || "");
+
+  const unseenFollowed = countUnseenFollowed(posts).sort(sortRecent);
+  const unseenOther = posts
+    .filter((p) => isPickableImagePost(p) && p.sourceType !== "following" && !seenIds.has(p.id))
+    .sort(sortRecent);
+  const seenFollowed = posts
+    .filter((p) => isPickableImagePost(p) && p.sourceType === "following" && seenIds.has(p.id))
+    .sort(sortRecent);
+
+  const pool: QueuedPost[] = [...unseenFollowed];
+  if (pool.length < 8) {
+    for (const p of unseenOther) {
+      if (!pool.some((x) => x.id === p.id)) pool.push(p);
+    }
+  }
+  if (pool.length < 4) {
+    for (const p of seenFollowed) {
+      if (!pool.some((x) => x.id === p.id)) pool.push(p);
+    }
+  }
+
+  return { candidates: pool.slice(0, 36), autoFetchedPosts };
+}
+
+function selectDiverseFallbackIds(candidates: QueuedPost[], count: number, already: string[]): string[] {
+  const chosen = [...already];
+  const usedAuthors = new Set(
+    chosen
+      .map((id) => candidates.find((c) => c.id === id)?.authorUsername)
+      .filter(Boolean)
+  );
+  // First pass: prefer distinct creators
+  for (const c of candidates) {
+    if (chosen.length >= count) break;
+    if (chosen.includes(c.id)) continue;
+    if (c.authorUsername && usedAuthors.has(c.authorUsername)) continue;
+    chosen.push(c.id);
+    if (c.authorUsername) usedAuthors.add(c.authorUsername);
+  }
+  // Second pass: fill remaining if needed
+  for (const c of candidates) {
+    if (chosen.length >= count) break;
+    if (!chosen.includes(c.id)) chosen.push(c.id);
+  }
+  return chosen;
+}
+
+export function normalizeTasteV2Question(
+  raw: any,
+  stepNumber: number,
+  candidates: QueuedPost[]
+): TasteV2Question {
+  const rawType = String(raw?.type ?? "").trim().toLowerCase();
+  const type: "rank" | "classify" =
+    rawType === "rank" || rawType === "classify"
+      ? rawType
+      : stepNumber % 2 === 1
+        ? "rank"
+        : "classify";
+
+  const candidateIds = new Set(candidates.map((c) => c.id));
+  const rawIds = Array.isArray(raw?.postIds)
+    ? [...new Set(raw.postIds.map((x: unknown) => String(x ?? "").trim()).filter((id: string) => candidateIds.has(id)))]
+    : [];
+
+  const maxCount = type === "rank" ? 5 : 6;
+  const minCount = Math.min(candidates.length, 3);
+  let postIds = rawIds.slice(0, maxCount) as string[];
+  if (postIds.length < minCount) {
+    const targetCount = Math.min(candidates.length, type === "rank" ? 4 : 5);
+    postIds = selectDiverseFallbackIds(candidates, targetCount, postIds);
+  }
+
+  const defaultPrompt =
+    type === "rank"
+      ? `Rank these ${postIds.length} posts from #1 (most likely to comment) to #${postIds.length} (least likely).`
+      : `For each of these ${postIds.length} posts, choose Comment or Pass.`;
+  const defaultHelper =
+    type === "rank"
+      ? "Click posts in order from favorite (#1) to least favorite."
+      : "Trust your gut — would Ace actually leave a comment on this post?";
+
+  return {
+    id: `v2q_${stepNumber}_${Date.now()}`,
+    stepNumber,
+    type,
+    prompt: String(raw?.prompt || defaultPrompt).trim(),
+    helperText: String(raw?.helperText || defaultHelper).trim(),
+    postIds,
+    focusHypothesis: String(raw?.focusHypothesis || "").trim(),
+  };
+}
+
+function serializeCandidatesForPrompt(candidates: QueuedPost[]): string {
+  return JSON.stringify(
+    candidates.map((p) => ({
+      id: p.id,
+      author: p.authorUsername || p.sourceRef,
+      mediaType: p.mediaType,
+      likes: p.likeCount,
+      comments: p.commentsCount,
+      caption: (p.caption || "(no caption)").slice(0, 220),
+    })),
+    null,
+    2
+  );
+}
+
+export async function startTasteV2(
+  store: EngageStore,
+  config: AppConfig
+): Promise<{
+  ok: boolean;
+  interviewV2?: TasteV2State;
+  autoFetchedPosts: number;
+  usedBackup?: boolean;
+  backupNotice?: string | null;
+  error?: string;
+}> {
+  if (!config.geminiApiKey) {
+    return { ok: false, autoFetchedPosts: 0, error: "GEMINI_API_KEY is not set in Vercel environment variables." };
+  }
+
+  const settings = await store.getSettings();
+  const { candidates, autoFetchedPosts } = await getTasteV2CandidatePool(store, config, new Set(), false);
+  if (candidates.length < 2) {
+    return {
+      ok: false,
+      autoFetchedPosts,
+      error: "Need at least 2 photo/carousel posts from accounts you follow. Import following.json or refresh feed first.",
+    };
+  }
+
+  const prompt = [
+    `Create Question #1 to start calibrating what Ace likes to comment on.`,
+    `Choose either "rank" (3-5 diverse posts) or "classify" (4-6 diverse posts) from the candidate list below so Question #1 maximizes initial taste discovery across distinct styles/topics.`,
+    ``,
+    `CANDIDATE FOLLOWED POSTS (${candidates.length}):`,
+    serializeCandidatesForPrompt(candidates),
+  ].join("\n");
+
+  try {
+    const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+    const { value: response, usedBackup, backupNotice } = await generateWithFallback(
+      config.geminiModel,
+      config.geminiBackupModel,
+      (model) =>
+        ai.models.generateContent({
+          model,
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          config: {
+            systemInstruction: TASTE_V2_SYSTEM_INSTRUCTION,
+            temperature: 0.45,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                type: { type: Type.STRING },
+                prompt: { type: Type.STRING },
+                helperText: { type: Type.STRING },
+                focusHypothesis: { type: Type.STRING },
+                postIds: { type: Type.ARRAY, items: { type: Type.STRING } },
+              },
+              required: ["type", "prompt", "postIds"],
+            },
+          },
+        })
+    );
+
+    const parsed = JSON.parse(response.text ?? "{}") as Record<string, any>;
+    const firstQuestion = normalizeTasteV2Question(parsed, 1, candidates);
+    const now = new Date().toISOString();
+
+    const interviewV2: TasteV2State = {
+      status: "in_progress",
+      startedAt: now,
+      updatedAt: now,
+      turns: [],
+      seenPostIds: [...firstQuestion.postIds],
+      currentQuestion: firstQuestion,
+      draftName: "",
+      draftRubric: "",
+      draftSummary: "",
+      rubricExamples: [],
+      lastLearnedNote: "",
+      completionMessage: "",
+    };
+
+    await store.saveSettings({ ...settings, tasteInterviewV2: interviewV2 });
+    return { ok: true, interviewV2, autoFetchedPosts, usedBackup, backupNotice };
+  } catch (err) {
+    return {
+      ok: false,
+      autoFetchedPosts,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function advanceTasteV2(
+  store: EngageStore,
+  config: AppConfig,
+  input: {
+    rankedPostIds?: string[];
+    classifications?: Record<string, "comment" | "pass">;
+  }
+): Promise<{
+  ok: boolean;
+  interviewV2?: TasteV2State;
+  imagesAnalyzed: number;
+  autoFetchedPosts: number;
+  usedBackup?: boolean;
+  backupNotice?: string | null;
+  error?: string;
+}> {
+  if (!config.geminiApiKey) {
+    return { ok: false, imagesAnalyzed: 0, autoFetchedPosts: 0, error: "GEMINI_API_KEY is not set in Vercel environment variables." };
+  }
+
+  const settings = await store.getSettings();
+  const iv2 = settings.tasteInterviewV2;
+  if (!iv2 || iv2.status !== "in_progress" || !iv2.currentQuestion) {
+    return { ok: false, imagesAnalyzed: 0, autoFetchedPosts: 0, error: "No active Visual Calibration session in progress." };
+  }
+
+  const q = iv2.currentQuestion;
+  const qPosts: QueuedPost[] = [];
+  for (const id of q.postIds) {
+    const p = await store.getPost(id);
+    if (p) qPosts.push(p);
+  }
+  const byId = new Map(qPosts.map((p) => [p.id, p]));
+
+  let rankedPostIds: string[] | undefined;
+  let classifications: Record<string, "comment" | "pass"> | undefined;
+
+  if (q.type === "rank") {
+    const raw = Array.isArray(input.rankedPostIds) ? input.rankedPostIds.map(String) : [];
+    const valid = [...new Set(raw.filter((id) => byId.has(id)))];
+    if (valid.length < qPosts.length) {
+      return { ok: false, imagesAnalyzed: 0, autoFetchedPosts: 0, error: `Please rank all ${qPosts.length} posts before continuing.` };
+    }
+    rankedPostIds = valid;
+  } else {
+    const raw = input.classifications ?? {};
+    classifications = {};
+    for (const p of qPosts) {
+      const v = raw[p.id];
+      if (v !== "comment" && v !== "pass") {
+        return { ok: false, imagesAnalyzed: 0, autoFetchedPosts: 0, error: "Please classify every post as Comment or Pass." };
+      }
+      classifications[p.id] = v;
+    }
+  }
+
+  // Attach visual media of every judged post in this turn so Gemini sees the exact aesthetic differences
+  const mediaParts: Array<{ text: string } | InlineMediaPart> = [];
+  let imagesAnalyzed = 0;
+  const orderedForPrompt = q.type === "rank" && rankedPostIds
+    ? rankedPostIds.map((id) => byId.get(id)!).filter(Boolean)
+    : qPosts;
+
+  for (let i = 0; i < orderedForPrompt.length; i++) {
+    const p = orderedForPrompt[i];
+    const imgUrl = getBestPostImageUrl(p);
+    let imgPart: InlineMediaPart | null = null;
+    if (imgUrl && imagesAnalyzed < 6) {
+      imgPart = await fetchBinaryInlineData(imgUrl, "image/", 1.2 * 1024 * 1024);
+      if (imgPart) imagesAnalyzed += 1;
+    }
+    const verdict =
+      q.type === "rank"
+        ? `RANK #${i + 1} of ${orderedForPrompt.length} (${i === 0 ? "MOST LIKELY TO COMMENT" : i === orderedForPrompt.length - 1 ? "LEAST LIKELY TO COMMENT" : "MIDDLE"})`
+        : `CLASSIFICATION: ${classifications?.[p.id]?.toUpperCase()}`;
+
+    mediaParts.push({
+      text: `\n--- POST ${i + 1} [${verdict}] ---\nID: ${p.id}\nAuthor: @${p.authorUsername || p.sourceRef}\nType: ${p.mediaType}\nVisual attached: ${imgPart ? "YES" : "NO"}\nCaption: ${(p.caption || "(no caption)").slice(0, 350)}`,
+    });
+    if (imgPart) mediaParts.push(imgPart);
+  }
+
+  const now = new Date().toISOString();
+  const completedTurn: TasteV2Turn = {
+    question: q,
+    rankedPostIds,
+    classifications,
+    imagesAnalyzed,
+    answeredAt: now,
+  };
+  const updatedTurns = [...iv2.turns, completedTurn];
+  const turnCount = updatedTurns.length;
+  const seenSet = new Set([...(iv2.seenPostIds ?? []), ...q.postIds]);
+
+  const { candidates, autoFetchedPosts } = await getTasteV2CandidatePool(store, config, seenSet, false);
+
+  const historySummary = updatedTurns
+    .map((t, i) => {
+      if (t.question.type === "rank" && t.rankedPostIds) {
+        return `Turn ${i + 1} [RANK ${t.rankedPostIds.length}]: ${t.question.prompt}\n  -> Ranked best-to-worst: ${t.rankedPostIds.join(" > ")}`;
+      }
+      const cls = t.classifications ?? {};
+      const comments = Object.entries(cls).filter(([, v]) => v === "comment").map(([k]) => k);
+      const passes = Object.entries(cls).filter(([, v]) => v === "pass").map(([k]) => k);
+      return `Turn ${i + 1} [CLASSIFY ${Object.keys(cls).length}]: ${t.question.prompt}\n  -> Comment (${comments.length}): ${comments.join(", ") || "none"} | Pass (${passes.length}): ${passes.join(", ") || "none"}`;
+    })
+    .join("\n");
+
+  const canReview = turnCount >= 3;
+  const userPrompt = [
+    `CURRENT DRAFT RUBRIC:\n${iv2.draftRubric || "(Blank slate — build the rubric purely from the user's rankings & comment/pass choices!)"}`,
+    ``,
+    `CALIBRATION HISTORY (${turnCount} answered turns):\n${historySummary}`,
+    ``,
+    canReview
+      ? `You have ${turnCount} answered turns. If the rubric is now sharp and well-calibrated, set "readyForReview": true (so we show it to the user and ask if it's done or wants to narrow down further). Otherwise set "readyForReview": false and design Question #${turnCount + 1} ("rank" or "classify") by choosing X posts from the candidate pool below that test the biggest remaining boundary.`
+      : `You have ${turnCount} answered turns (need at least 3 before review). Set "readyForReview": false, update the rubric from this turn's visuals & choices, and design Question #${turnCount + 1} ("rank" or "classify") using X posts from the candidate pool below.`,
+    ``,
+    `CANDIDATE UNSEEN FOLLOWED POSTS (${candidates.length}):`,
+    serializeCandidatesForPrompt(candidates),
+  ].join("\n");
+
+  try {
+    const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+    const { value: response, usedBackup, backupNotice } = await generateWithFallback(
+      config.geminiModel,
+      config.geminiBackupModel,
+      (model) =>
+        ai.models.generateContent({
+          model,
+          contents: [{ role: "user", parts: [{ text: userPrompt }, ...mediaParts] }],
+          config: {
+            systemInstruction: TASTE_V2_SYSTEM_INSTRUCTION,
+            temperature: 0.45,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                learnedNote: { type: Type.STRING },
+                positiveLabel: { type: Type.STRING },
+                negativeLabel: { type: Type.STRING },
+                draftName: { type: Type.STRING },
+                draftSummary: { type: Type.STRING },
+                draftRubric: { type: Type.STRING },
+                readyForReview: { type: Type.BOOLEAN },
+                needMorePosts: { type: Type.BOOLEAN },
+                completionMessage: { type: Type.STRING },
+                nextQuestion: {
+                  type: Type.OBJECT,
+                  properties: {
+                    type: { type: Type.STRING },
+                    prompt: { type: Type.STRING },
+                    helperText: { type: Type.STRING },
+                    focusHypothesis: { type: Type.STRING },
+                    postIds: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  },
+                },
+              },
+              required: ["learnedNote", "draftName", "draftSummary", "draftRubric", "readyForReview"],
+            },
+          },
+        })
+    );
+
+    const parsed = JSON.parse(response.text ?? "{}") as Record<string, any>;
+    const posLabel = String(parsed.positiveLabel || `Q${turnCount}: Comment Bullseye`).trim().slice(0, 48);
+    const negLabel = String(parsed.negativeLabel || `Q${turnCount}: Pass / Skip`).trim().slice(0, 48);
+
+    // Extract pictorial examples from this turn's strongest positive and negative signals
+    const newExamples: RubricExample[] = [];
+    if (q.type === "rank" && rankedPostIds && rankedPostIds.length > 0) {
+      const topIds = rankedPostIds.slice(0, rankedPostIds.length >= 4 ? 2 : 1);
+      for (const id of topIds) {
+        const p = byId.get(id);
+        if (p) {
+          newExamples.push({
+            postId: p.id,
+            authorUsername: p.authorUsername || p.sourceRef,
+            imageUrl: getBestPostImageUrl(p),
+            permalink: p.permalink,
+            label: posLabel,
+            intent: "positive",
+            addedAt: now,
+          });
+        }
+      }
+      if (rankedPostIds.length >= 2) {
+        const bottomPost = byId.get(rankedPostIds[rankedPostIds.length - 1]);
+        if (bottomPost) {
+          newExamples.push({
+            postId: bottomPost.id,
+            authorUsername: bottomPost.authorUsername || bottomPost.sourceRef,
+            imageUrl: getBestPostImageUrl(bottomPost),
+            permalink: bottomPost.permalink,
+            label: negLabel,
+            intent: "negative",
+            addedAt: now,
+          });
+        }
+      }
+    } else if (q.type === "classify" && classifications) {
+      const commentIds = Object.entries(classifications).filter(([, v]) => v === "comment").map(([k]) => k).slice(0, 2);
+      const passIds = Object.entries(classifications).filter(([, v]) => v === "pass").map(([k]) => k).slice(0, 1);
+      for (const id of commentIds) {
+        const p = byId.get(id);
+        if (p) {
+          newExamples.push({
+            postId: p.id,
+            authorUsername: p.authorUsername || p.sourceRef,
+            imageUrl: getBestPostImageUrl(p),
+            permalink: p.permalink,
+            label: posLabel,
+            intent: "positive",
+            addedAt: now,
+          });
+        }
+      }
+      for (const id of passIds) {
+        const p = byId.get(id);
+        if (p) {
+          newExamples.push({
+            postId: p.id,
+            authorUsername: p.authorUsername || p.sourceRef,
+            imageUrl: getBestPostImageUrl(p),
+            permalink: p.permalink,
+            label: negLabel,
+            intent: "negative",
+            addedAt: now,
+          });
+        }
+      }
+    }
+
+    const existingExamples = Array.isArray(iv2.rubricExamples) ? iv2.rubricExamples : [];
+    const rubricExamples = [...existingExamples, ...newExamples].slice(-24);
+
+    let totalAutoFetched = autoFetchedPosts;
+    let finalCandidates = candidates;
+    const readyForReview = canReview && Boolean(parsed.readyForReview);
+
+    if (!readyForReview && parsed.needMorePosts && autoFetchedPosts === 0 && config.igAccessToken) {
+      const fresh = await getTasteV2CandidatePool(store, config, seenSet, true);
+      totalAutoFetched += fresh.autoFetchedPosts;
+      if (fresh.candidates.length > 0) {
+        finalCandidates = fresh.candidates;
+      }
+    }
+
+    const nextQuestion = readyForReview
+      ? null
+      : normalizeTasteV2Question(parsed.nextQuestion, turnCount + 1, finalCandidates);
+
+    if (nextQuestion) {
+      nextQuestion.postIds.forEach((id) => seenSet.add(id));
+    }
+
+    const nextState: TasteV2State = {
+      status: readyForReview ? "review" : "in_progress",
+      startedAt: iv2.startedAt,
+      updatedAt: now,
+      turns: updatedTurns,
+      seenPostIds: [...seenSet],
+      currentQuestion: nextQuestion,
+      draftName: String(parsed.draftName ?? iv2.draftName ?? "").replace(/^["'`]+|["'`]+$/g, "").trim().slice(0, 56),
+      draftRubric: String(parsed.draftRubric ?? iv2.draftRubric).trim().slice(0, 1500),
+      draftSummary: String(parsed.draftSummary ?? iv2.draftSummary).trim(),
+      rubricExamples,
+      lastLearnedNote: String(parsed.learnedNote ?? "Updated rubric from your choices.").trim(),
+      completionMessage: readyForReview
+        ? String(
+            parsed.completionMessage ??
+              "I think your Relevance Rubric is well-calibrated! Review it below — are we done, or would you like to narrow it down further?"
+          ).trim()
+        : "",
+    };
+
+    await store.saveSettings({ ...settings, tasteInterviewV2: nextState });
+    return {
+      ok: true,
+      interviewV2: nextState,
+      imagesAnalyzed,
+      autoFetchedPosts: totalAutoFetched,
+      usedBackup,
+      backupNotice,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      imagesAnalyzed,
+      autoFetchedPosts,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function continueTasteV2(
+  store: EngageStore,
+  config: AppConfig,
+  refinementNote = ""
+): Promise<{
+  ok: boolean;
+  interviewV2?: TasteV2State;
+  autoFetchedPosts: number;
+  usedBackup?: boolean;
+  backupNotice?: string | null;
+  error?: string;
+}> {
+  if (!config.geminiApiKey) {
+    return { ok: false, autoFetchedPosts: 0, error: "GEMINI_API_KEY is not set in Vercel environment variables." };
+  }
+
+  const settings = await store.getSettings();
+  const iv2 = settings.tasteInterviewV2;
+  if (!iv2 || !iv2.draftRubric) {
+    return { ok: false, autoFetchedPosts: 0, error: "No Visual Calibration rubric to narrow down. Start a new session first." };
+  }
+
+  const seenSet = new Set(iv2.seenPostIds ?? []);
+  const { candidates, autoFetchedPosts } = await getTasteV2CandidatePool(store, config, seenSet, false);
+  if (candidates.length < 2) {
+    return { ok: false, autoFetchedPosts, error: "Not enough photo/carousel posts available to narrow down further." };
+  }
+
+  const nextStep = iv2.turns.length + 1;
+  const note = String(refinementNote || "").trim();
+  const prompt = [
+    `The user reviewed the current draft rubric and wants to NARROW IT DOWN FURTHER.`,
+    `CURRENT RUBRIC NAME: ${iv2.draftName || "(none)"}`,
+    `CURRENT RUBRIC:\n${iv2.draftRubric}`,
+    note ? `USER'S REFINEMENT REQUEST: "${note}"` : `Pick the trickiest remaining boundary or gray area in this rubric to sharpen.`,
+    ``,
+    `Create Question #${nextStep} ("rank" with 3-5 posts OR "classify" with 3-6 posts) by choosing X post IDs from the candidate list below that specifically test and narrow down this boundary.`,
+    ``,
+    `CANDIDATE UNSEEN FOLLOWED POSTS (${candidates.length}):`,
+    serializeCandidatesForPrompt(candidates),
+  ].join("\n");
+
+  try {
+    const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+    const { value: response, usedBackup, backupNotice } = await generateWithFallback(
+      config.geminiModel,
+      config.geminiBackupModel,
+      (model) =>
+        ai.models.generateContent({
+          model,
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          config: {
+            systemInstruction: TASTE_V2_SYSTEM_INSTRUCTION,
+            temperature: 0.45,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                type: { type: Type.STRING },
+                prompt: { type: Type.STRING },
+                helperText: { type: Type.STRING },
+                focusHypothesis: { type: Type.STRING },
+                postIds: { type: Type.ARRAY, items: { type: Type.STRING } },
+              },
+              required: ["type", "prompt", "postIds"],
+            },
+          },
+        })
+    );
+
+    const parsed = JSON.parse(response.text ?? "{}") as Record<string, any>;
+    const nextQuestion = normalizeTasteV2Question(parsed, nextStep, candidates);
+    nextQuestion.postIds.forEach((id) => seenSet.add(id));
+
+    const now = new Date().toISOString();
+    const nextState: TasteV2State = {
+      ...iv2,
+      status: "in_progress",
+      updatedAt: now,
+      seenPostIds: [...seenSet],
+      currentQuestion: nextQuestion,
+    };
+
+    await store.saveSettings({ ...settings, tasteInterviewV2: nextState });
+    return { ok: true, interviewV2: nextState, autoFetchedPosts, usedBackup, backupNotice };
+  } catch (err) {
+    return {
+      ok: false,
+      autoFetchedPosts,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 }

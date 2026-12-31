@@ -424,6 +424,37 @@
       gap: 10px;
     }
     .saved-banner.show { display: flex; }
+    .active-rubric-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 9px 13px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .active-rubric-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1;
+      min-width: 220px;
+    }
+    .active-rubric-select {
+      padding: 5px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #fef08a;
+      background: var(--panel-2);
+      border: 1px solid rgba(234, 179, 8, 0.42);
+      border-radius: 8px;
+      max-width: 420px;
+    }
 
     /* Post Grid & Cards */
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
@@ -745,9 +776,210 @@
       border-radius: 10px; padding: 10px 16px; font-size: 13px; font-weight: 600;
       box-shadow: 0 10px 30px rgba(0,0,0,0.45);
       opacity: 0; transform: translateY(10px);
-      transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 99;
+      transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 120;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Taste Architect Approach Switcher & Full-Screen Approach 2 */
+    .approach-bar {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .approach-bar { grid-template-columns: 1fr; }
+    }
+    .approach-tab {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      cursor: pointer;
+    }
+    .approach-tab strong { font-size: 14px; color: var(--text); }
+    .approach-tab span { font-size: 12px; color: var(--muted); font-weight: 400; }
+    .approach-tab.active {
+      border-color: var(--gold);
+      background: var(--gold-dim);
+    }
+    .approach-tab.active strong { color: #fef08a; }
+
+    .v2-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: var(--bg);
+      display: none;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .v2-fullscreen.show { display: flex; }
+    .v2-fs-inner {
+      width: 100%;
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 20px 20px 32px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .v2-fs-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .v2-fs-step {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .v2-fs-header {
+      text-align: center;
+      max-width: 720px;
+      margin: 0 auto 24px;
+    }
+    .v2-fs-prompt {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.28;
+      letter-spacing: -0.02em;
+      margin: 0 0 8px;
+    }
+    .v2-fs-helper {
+      font-size: 14px;
+      color: var(--muted);
+      margin: 0;
+    }
+    .v2-fs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+      align-items: start;
+      margin-bottom: 24px;
+      flex: 1;
+    }
+    .v2-card {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.15s, transform 0.12s, box-shadow 0.15s;
+    }
+    .v2-card.rankable { cursor: pointer; }
+    .v2-card.rankable:hover { border-color: #4b5563; transform: translateY(-2px); }
+    .v2-card.ranked {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px var(--gold), 0 10px 26px rgba(234, 179, 8, 0.18);
+    }
+    .v2-card.cls-comment {
+      border-color: var(--green);
+      box-shadow: 0 0 0 1px var(--green), 0 10px 26px rgba(34, 197, 94, 0.16);
+    }
+    .v2-card.cls-pass {
+      border-color: rgba(248, 113, 113, 0.55);
+      opacity: 0.72;
+    }
+    .v2-card-media {
+      position: relative;
+      height: 290px;
+      background: #090a0d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .v2-card-media.is-embed { height: 390px; background: #fff; }
+    .v2-card-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .v2-card-media iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .v2-rank-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 5;
+      min-width: 38px;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 900;
+      background: var(--gold);
+      color: #111;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+    .v2-card-body {
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .v2-handle { font-size: 13px; font-weight: 700; color: var(--text); }
+    .v2-caption {
+      font-size: 12.5px;
+      color: var(--muted);
+      max-height: 60px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .v2-classify-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .v2-btn-comment {
+      justify-content: center;
+      padding: 9px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      border-color: rgba(34, 197, 94, 0.35);
+      color: var(--green);
+      background: rgba(34, 197, 94, 0.06);
+    }
+    .v2-btn-comment.selected {
+      background: var(--green);
+      color: #052e16;
+      border-color: var(--green);
+    }
+    .v2-btn-pass {
+      justify-content: center;
+      padding: 9px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      border-color: rgba(248, 113, 113, 0.35);
+      color: var(--red);
+      background: rgba(248, 113, 113, 0.06);
+    }
+    .v2-btn-pass.selected {
+      background: var(--red);
+      color: #450a0a;
+      border-color: var(--red);
+    }
+    .v2-fs-footer {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .v2-review-card {
+      max-width: 820px;
+      margin: 0 auto;
+    }
   </style>
 </head>
 <body>
@@ -794,6 +1026,8 @@
       <div id="geminiBanner" class="banner">
         💡 Add <code>GEMINI_API_KEY</code> in Vercel Environment Variables to enable AI relevance grading, Taste Architect, and comment drafts.
       </div>
+
+      <div id="activeRubricBar" class="active-rubric-bar"></div>
 
       <div id="sourcesDrawer" class="drawer">
         <div class="form-row">
@@ -861,7 +1095,7 @@
         <div class="brand">
           <h1>🎨 Taste Architect</h1>
           <div class="meta-line">
-            <span>Guided Relevance Rubric Builder · Photo &amp; Carousel Examples Only (No Reels)</span>
+            <span>Build Ace's Relevance Rubric with Pictorial Examples · Choose Approach 1 or 2</span>
           </div>
         </div>
         <div class="actions">
@@ -872,24 +1106,33 @@
         </div>
       </header>
 
-      <div class="architect-layout">
-        <div id="interviewQuestionPane"></div>
-        <div id="liveRubricPane"></div>
+      <div id="tasteApproachBar" class="approach-bar"></div>
+
+      <div id="tasteV1Container">
+        <div class="architect-layout">
+          <div id="interviewQuestionPane"></div>
+          <div id="liveRubricPane"></div>
+        </div>
+
+        <div id="pickerSection">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <div>
+              <strong style="font-size:14px;">Example Post Picker (Photos &amp; Carousels Only)</strong>
+              <div style="font-size:12px; color:var(--muted);">Filter accounts you follow by creator or date added. You can pick the same post across multiple questions.</div>
+            </div>
+            <div id="tasteFilterRow" class="chips" style="align-items:center;"></div>
+          </div>
+          <div id="newlyFetchedBanner" class="new-fetched-banner" style="display:none;"></div>
+          <div id="pickerGrid" class="picker-grid"></div>
+        </div>
       </div>
 
-      <div id="pickerSection">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
-          <div>
-            <strong style="font-size:14px;">Example Post Picker (Photos &amp; Carousels Only)</strong>
-            <div style="font-size:12px; color:var(--muted);">Filter accounts you follow by creator or date added. You can pick the same post across multiple questions.</div>
-          </div>
-          <div id="tasteFilterRow" class="chips" style="align-items:center;"></div>
-        </div>
-        <div id="newlyFetchedBanner" class="new-fetched-banner" style="display:none;"></div>
-        <div id="pickerGrid" class="picker-grid"></div>
-      </div>
+      <div id="tasteV2Container" style="display:none;"></div>
     </div>
   </div>
+
+  <!-- Dedicated Zero-Distraction Full-Screen View for Approach 2 Active Questions -->
+  <div id="tasteV2FullScreen" class="v2-fullscreen"></div>
 
   <div id="slidePickerModal" class="auth-overlay">
     <div class="slide-modal-box">
@@ -943,6 +1186,17 @@
     let SWIPE_HISTORY = []; // { postId, prevStatus, action }
     let SWIPE_BUSY = false;
     let ACTIVE_SWIPE_POST_ID = null;
+    let TASTE_APPROACH = 'v1'; // 'v1' | 'v2'
+    let V2_RANK_ORDER = []; // ordered postIds for current rank question
+    let V2_CLASSIFICATIONS = {}; // { [postId]: 'comment' | 'pass' }
+    let V2_LAST_Q_ID = null;
+    let V2_SUBMITTING = false;
+
+    function setTasteApproach(approach) {
+      TASTE_APPROACH = approach === 'v2' ? 'v2' : 'v1';
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      render();
+    }
 
     function setViewMode(mode) {
       VIEW_MODE = mode === 'swipe' ? 'swipe' : 'list';
@@ -1033,11 +1287,11 @@
       return true;
     }
     function switchToEmbed(btn, permalink) {
-      const box = btn.closest('.card-media, .ranked-media');
+      const box = btn.closest('.card-media, .ranked-media, .v2-card-media');
       if (box) mountEmbed(box, permalink);
     }
     function onImgError(imgEl, permalink, allowEmbed = true) {
-      const box = imgEl.closest('.card-media, .ranked-media');
+      const box = imgEl.closest('.card-media, .ranked-media, .v2-card-media');
       if (allowEmbed && box && mountEmbed(box, permalink)) return;
       imgEl.style.display = 'none';
       const fb = imgEl.nextElementSibling;
@@ -1078,7 +1332,16 @@
     }
 
     function toggleSourcesDrawer() { document.getElementById('sourcesDrawer').classList.toggle('open'); }
-    function enterTasteArchitect() { TASTE_MODE = true; window.scrollTo({ top: 0, behavior: 'instant' }); render(); }
+    function enterTasteArchitect() {
+      const ivStatus = STATE?.settings?.tasteInterview?.status;
+      const iv2Status = STATE?.settings?.tasteInterviewV2?.status;
+      if ((iv2Status === 'in_progress' || iv2Status === 'review') && ivStatus !== 'in_progress') {
+        TASTE_APPROACH = 'v2';
+      }
+      TASTE_MODE = true;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      render();
+    }
     function exitTasteArchitect() { TASTE_MODE = false; window.scrollTo({ top: 0, behavior: 'instant' }); render(); }
     function clearNewlyFetchedHighlight() { NEWLY_FETCHED_IDS.clear(); render(); }
 
@@ -1176,6 +1439,67 @@
       RUBRIC_MODAL_GRADE_ID = gradeId || null;
       renderRubricModal();
       document.getElementById('rubricModal').classList.add('show');
+    }
+
+    function openActiveRubricModal() {
+      RUBRIC_MODAL_POST_ID = null;
+      RUBRIC_MODAL_GRADE_ID = null;
+      const rubrics = STATE?.rubrics || [];
+      const activeId = STATE?.settings?.activeRubricId || '';
+      const active = rubrics.find(r => r.id === activeId) || null;
+      const name = active?.name || STATE?.settings?.activeRubricName || 'Default Streetwear & Sports Culture';
+      const criteria = active?.criteria || STATE?.settings?.relevanceCriteria || '';
+      const summary = active?.summary || STATE?.settings?.tasteSummary || '';
+      const examples = (active?.examples && active.examples.length) ? active.examples : (STATE?.settings?.rubricExamples || []);
+      const sourceLabels = {
+        taste_architect: 'Taste Architect',
+        synthesize: 'Visual Synthesis',
+        manual: 'Manual Edit',
+        default: 'Default',
+        legacy: 'Legacy',
+      };
+
+      document.getElementById('rubricModalTitle').textContent = `📜 ${name}`;
+      document.getElementById('rubricModalBody').innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; font-size:12px;">
+          <span class="badge b-follower">✓ Currently Active Rubric</span>
+          ${active?.source ? `<span class="badge">${escapeHtml(sourceLabels[active.source] || active.source)}</span>` : ''}
+          ${active?.createdAt ? `<span style="color:var(--muted);">Saved ${escapeHtml(formatDateTime(active.createdAt))}</span>` : ''}
+        </div>
+        ${summary ? `<div style="font-size:13px; color:#d1d5db; margin-bottom:10px;">${escapeHtml(summary)}</div>` : ''}
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin-bottom:6px;">Rubric Criteria</div>
+        <div class="rubric-text">${escapeHtml(criteria)}</div>
+        ${examples.length ? `
+          <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin-bottom:8px;">
+            Stored Rubric Examples (${examples.length})
+          </div>
+          <div class="example-thumbs">
+            ${examples.map(ex => `
+              <a class="ex-thumb ${ex.intent === 'negative' ? 'neg' : ''}" href="${escapeHtml(ex.permalink)}" target="_blank" rel="noopener" title="${escapeHtml(ex.label + ' (@' + ex.authorUsername + ')')}">
+                ${ex.imageUrl ? `<img src="${escapeHtml(proxyImgUrl(ex.imageUrl))}" alt="${escapeHtml(ex.label)}" loading="lazy" />` : `<div style="height:78px; display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--muted);">@${escapeHtml(ex.authorUsername)}</div>`}
+                <div class="ex-lbl">${ex.intent === 'negative' ? '✕ ' : ''}${escapeHtml(ex.label)}</div>
+              </a>
+            `).join('')}
+          </div>
+        ` : ''}
+      `;
+      document.getElementById('rubricModal').classList.add('show');
+    }
+
+    async function switchActiveRubric(rubricId) {
+      if (!rubricId) return;
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'set_active_rubric', rubricId, regrade: false }),
+        });
+        if (data.state) STATE = data.state;
+        if (!data.ok) showToast(data.error || 'Could not switch active rubric');
+        else showToast(`Active rubric → "${data.activeRubric?.name || 'Selected Rubric'}"`);
+        render();
+      } catch (e) {
+        showToast(e.message);
+      }
     }
 
     function closeRubricModal() {
@@ -1724,6 +2048,133 @@
       render();
     }
 
+    /* ==================== TASTE ARCHITECT V2 ACTIONS ==================== */
+    function v2ToggleRank(postId) {
+      const idx = V2_RANK_ORDER.indexOf(postId);
+      if (idx >= 0) V2_RANK_ORDER.splice(idx, 1);
+      else V2_RANK_ORDER.push(postId);
+      renderTasteV2();
+    }
+
+    function v2ClearRank() {
+      V2_RANK_ORDER = [];
+      renderTasteV2();
+    }
+
+    function v2SetClassify(postId, verdict) {
+      V2_CLASSIFICATIONS[postId] = verdict;
+      renderTasteV2();
+    }
+
+    async function startTasteV2() {
+      const btn = document.getElementById('btnStartV2');
+      if (btn) { btn.disabled = true; btn.textContent = 'Preparing Question 1…'; }
+      try {
+        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'v2_start' }) });
+        if (data.state) STATE = data.state;
+        V2_RANK_ORDER = [];
+        V2_CLASSIFICATIONS = {};
+        V2_LAST_Q_ID = null;
+        showBackupNotice(data.backupNotice || null);
+        if (!data.ok) {
+          showToast(data.error || 'Could not start Visual Calibration');
+        } else if (data.autoFetchedPosts > 0) {
+          showToast(`Auto-fetched ${data.autoFetchedPosts} fresh posts from accounts you follow`);
+        }
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '✨ Start Visual Calibration'; } }
+    }
+
+    async function submitTasteV2Answer() {
+      if (V2_SUBMITTING) return;
+      const q = STATE?.settings?.tasteInterviewV2?.currentQuestion;
+      if (!q) return;
+      if (q.type === 'rank' && V2_RANK_ORDER.length < q.postIds.length) {
+        return showToast(`Rank all ${q.postIds.length} posts first`);
+      }
+      if (q.type === 'classify' && q.postIds.some(id => !V2_CLASSIFICATIONS[id])) {
+        return showToast('Classify every post as Comment or Pass first');
+      }
+
+      V2_SUBMITTING = true;
+      const btn = document.getElementById('btnV2Next');
+      if (btn) { btn.disabled = true; btn.textContent = 'Analyzing & Picking Next…'; }
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'v2_answer',
+            rankedPostIds: q.type === 'rank' ? V2_RANK_ORDER : undefined,
+            classifications: q.type === 'classify' ? V2_CLASSIFICATIONS : undefined,
+          }),
+        });
+        if (data.state) STATE = data.state;
+        V2_RANK_ORDER = [];
+        V2_CLASSIFICATIONS = {};
+        V2_LAST_Q_ID = null;
+        showBackupNotice(data.backupNotice || null);
+        if (!data.ok) {
+          showToast(data.error || 'Error submitting answer');
+        } else if (data.autoFetchedPosts > 0) {
+          showToast(`Auto-fetched ${data.autoFetchedPosts} fresh posts from followed accounts`);
+        }
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { V2_SUBMITTING = false; }
+    }
+
+    async function continueTasteV2() {
+      const btn = document.getElementById('btnV2Continue');
+      const noteEl = document.getElementById('v2RefinementNote');
+      const answerText = noteEl ? noteEl.value.trim() : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Generating Follow-Up…'; }
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'v2_continue', answerText }),
+        });
+        if (data.state) STATE = data.state;
+        V2_RANK_ORDER = [];
+        V2_CLASSIFICATIONS = {};
+        V2_LAST_Q_ID = null;
+        showBackupNotice(data.backupNotice || null);
+        if (!data.ok) showToast(data.error || 'Could not generate follow-up question');
+        else if (data.autoFetchedPosts > 0) showToast(`Auto-fetched ${data.autoFetchedPosts} fresh posts from followed accounts`);
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '🎯 Narrow Down Further →'; } }
+    }
+
+    async function applyTasteV2(regrade = true) {
+      const btn = document.getElementById(regrade ? 'btnV2ApplyRegrade' : 'btnV2SaveOnly');
+      const origText = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = regrade ? 'Saving & Re-Grading…' : 'Saving Rubric…'; }
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'v2_apply', regrade }),
+        });
+        if (data.state) STATE = data.state;
+        showBackupNotice(data.backupNotice || null);
+        if (!data.ok) showToast(data.error || 'Failed to save rubric');
+        else if (regrade) showToast(`✓ Saved "${data.savedRubric?.name || 'Rubric'}" & re-graded ${data.scoreResult?.scored ?? 0} posts!`);
+        else showToast(`✓ Saved "${data.savedRubric?.name || 'Rubric'}" (existing posts not re-graded)`);
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = origText; } }
+    }
+
+    async function resetTasteV2() {
+      const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'v2_reset' }) });
+      if (data.state) STATE = data.state;
+      V2_RANK_ORDER = [];
+      V2_CLASSIFICATIONS = {};
+      V2_LAST_Q_ID = null;
+      showToast('Visual Calibration reset');
+      render();
+    }
+
     async function saveManualCriteria(regrade = true) {
       const val = document.getElementById('manualRubricInput').value.trim();
       if (!val) return;
@@ -1739,10 +2190,22 @@
     /* ==================== RENDERING ==================== */
     function render() {
       if (!STATE) return;
-      document.getElementById('mainView').style.display = TASTE_MODE ? 'none' : 'block';
-      document.getElementById('tasteArchitectView').style.display = TASTE_MODE ? 'block' : 'none';
-      if (TASTE_MODE) renderTasteArchitect();
-      else renderMainQueue();
+      const iv2 = STATE.settings?.tasteInterviewV2 || null;
+      const isV2FullScreen = Boolean(
+        TASTE_MODE && TASTE_APPROACH === 'v2' && iv2 && iv2.status === 'in_progress' && iv2.currentQuestion
+      );
+      const fsEl = document.getElementById('tasteV2FullScreen');
+      fsEl.classList.toggle('show', isV2FullScreen);
+      document.getElementById('mainView').style.display = (!TASTE_MODE && !isV2FullScreen) ? 'block' : 'none';
+      document.getElementById('tasteArchitectView').style.display = (TASTE_MODE && !isV2FullScreen) ? 'block' : 'none';
+
+      if (isV2FullScreen) {
+        renderTasteV2();
+      } else if (TASTE_MODE) {
+        renderTasteArchitect();
+      } else {
+        renderMainQueue();
+      }
     }
 
     function renderScoreAndRubricHtml(p, sc, hasScore, scoreCls) {
@@ -1838,8 +2301,38 @@
       document.getElementById('btnLock').style.display = STATE.config.authRequired ? 'inline-flex' : 'none';
 
       const ivStatus = STATE.settings?.tasteInterview?.status;
+      const iv2Status = STATE.settings?.tasteInterviewV2?.status;
       document.getElementById('btnOpenTaste').textContent =
-        ivStatus === 'in_progress' ? '🎨 Taste Architect (Resume)' : '🎨 Taste Architect';
+        (ivStatus === 'in_progress' || iv2Status === 'in_progress' || iv2Status === 'review')
+          ? '🎨 Taste Architect (Resume)'
+          : '🎨 Taste Architect';
+
+      const rubrics = STATE.rubrics || [];
+      const activeRubricId = STATE.settings?.activeRubricId || '';
+      const activeRubricObj = rubrics.find(r => r.id === activeRubricId) || null;
+      const activeRubricLabel = activeRubricObj?.name || STATE.settings?.activeRubricName || 'Default Streetwear & Sports Culture';
+      const rubricBarEl = document.getElementById('activeRubricBar');
+      if (rubricBarEl) {
+        rubricBarEl.innerHTML = `
+          <div class="active-rubric-left">
+            <span style="color:var(--muted); font-weight:600;">📜 Active Rubric:</span>
+            ${rubrics.length > 0 ? `
+              <select class="active-rubric-select" onchange="switchActiveRubric(this.value)" title="Switch active grading rubric to any saved historical version">
+                ${!activeRubricObj ? `<option value="" selected>${escapeHtml(activeRubricLabel)} (Unsaved)</option>` : ''}
+                ${rubrics.map(r => `
+                  <option value="${escapeHtml(r.id)}" ${r.id === activeRubricId ? 'selected' : ''}>
+                    ${escapeHtml(r.name)} — ${escapeHtml(formatDateTime(r.createdAt))}
+                  </option>
+                `).join('')}
+              </select>
+            ` : `<strong style="color:#fef08a;">${escapeHtml(activeRubricLabel)}</strong>`}
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn-sm" onclick="openActiveRubricModal()">👁️ View Rubric</button>
+            <button type="button" class="btn-sm btn-ghost" onclick="enterTasteArchitect()">Edit / Build →</button>
+          </div>
+        `;
+      }
 
       document.getElementById('hashtagList').innerHTML = STATE.hashtags.map(h => `
         <span class="chip">#${escapeHtml(h.tag)}
@@ -2159,8 +2652,182 @@
       }).join('');
     }
 
+    function renderTasteV2() {
+      const iv2 = STATE.settings?.tasteInterviewV2 || null;
+      const fsEl = document.getElementById('tasteV2FullScreen');
+      const v2Box = document.getElementById('tasteV2Container');
+
+      // 1. Zero-distraction full-screen active question mode
+      if (iv2 && iv2.status === 'in_progress' && iv2.currentQuestion) {
+        const q = iv2.currentQuestion;
+        if (V2_LAST_Q_ID !== q.id) {
+          V2_RANK_ORDER = [];
+          V2_CLASSIFICATIONS = {};
+          V2_LAST_Q_ID = q.id;
+        }
+        const postMap = new Map((STATE.posts || []).map(p => [p.id, p]));
+        const qPosts = q.postIds.map(id => postMap.get(id)).filter(Boolean);
+        const total = qPosts.length;
+        const doneCount = q.type === 'rank'
+          ? V2_RANK_ORDER.length
+          : qPosts.filter(p => Boolean(V2_CLASSIFICATIONS[p.id])).length;
+        const isReady = total > 0 && doneCount >= total;
+
+        fsEl.innerHTML = `
+          <div class="v2-fs-inner">
+            <div class="v2-fs-top">
+              <span class="v2-fs-step">Question ${q.stepNumber}</span>
+              <button type="button" class="btn-ghost btn-sm" onclick="exitTasteArchitect()">✕ Exit</button>
+            </div>
+            <div class="v2-fs-header">
+              <h2 class="v2-fs-prompt">${escapeHtml(q.prompt)}</h2>
+              ${q.helperText ? `<p class="v2-fs-helper">${escapeHtml(q.helperText)}</p>` : ''}
+            </div>
+            <div class="v2-fs-grid">
+              ${qPosts.map(p => {
+                const rawImg = p.thumbnailUrl || (p.childMediaUrls && p.childMediaUrls[0]) || (p.mediaType !== 'VIDEO' ? p.mediaUrl : '');
+                const imgSrc = proxyImgUrl(rawImg);
+                const embedSrc = igEmbedUrl(p.permalink);
+                const useEmbed = !imgSrc && Boolean(embedSrc);
+                const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
+                const rankIdx = q.type === 'rank' ? V2_RANK_ORDER.indexOf(p.id) : -1;
+                const clsVerdict = q.type === 'classify' ? V2_CLASSIFICATIONS[p.id] : null;
+                const cardCls = q.type === 'rank'
+                  ? `v2-card rankable ${rankIdx >= 0 ? 'ranked' : ''}`
+                  : `v2-card ${clsVerdict === 'comment' ? 'cls-comment' : (clsVerdict === 'pass' ? 'cls-pass' : '')}`;
+
+                return `
+                  <div class="${cardCls}" ${q.type === 'rank' ? `onclick='if(!event.target.closest("button,a,iframe")) v2ToggleRank(${JSON.stringify(p.id)})'` : ''}>
+                    <div class="v2-card-media ${useEmbed ? 'is-embed' : ''}">
+                      ${rankIdx >= 0 ? `<div class="v2-rank-overlay">#${rankIdx + 1}</div>` : ''}
+                      ${imgSrc
+                        ? `<img src="${escapeHtml(imgSrc)}" alt="Post" loading="lazy" onerror='onImgError(this, ${JSON.stringify(p.permalink)}, true)' />
+                           <div class="placeholder" style="display:none;"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open ↗</a></div>
+                           ${embedSrc ? `<button type="button" class="embed-toggle" onclick='event.stopPropagation(); switchToEmbed(this, ${JSON.stringify(p.permalink)})'>${p.mediaType === 'CAROUSEL_ALBUM' ? '⇆ Swipe' : '▶ Embed'}</button>` : ''}`
+                        : (embedSrc
+                            ? `<iframe src="${escapeHtml(embedSrc)}" loading="lazy" allowtransparency="true" allowfullscreen="true" scrolling="no"></iframe>`
+                            : `<div class="placeholder"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open ↗</a></div>`)
+                      }
+                    </div>
+                    <div class="v2-card-body">
+                      <div class="v2-handle">${escapeHtml(handleLabel)}</div>
+                      <div class="v2-caption">${escapeHtml(p.caption || '(No caption)')}</div>
+                      ${q.type === 'classify' ? `
+                        <div class="v2-classify-row">
+                          <button type="button" class="v2-btn-comment ${clsVerdict === 'comment' ? 'selected' : ''}" onclick='v2SetClassify(${JSON.stringify(p.id)}, "comment")'>✓ Comment</button>
+                          <button type="button" class="v2-btn-pass ${clsVerdict === 'pass' ? 'selected' : ''}" onclick='v2SetClassify(${JSON.stringify(p.id)}, "pass")'>✕ Pass</button>
+                        </div>
+                      ` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="v2-fs-footer">
+              <span style="font-size:13px; color:var(--muted);">${doneCount} / ${total} ${q.type === 'rank' ? 'ranked' : 'classified'}</span>
+              ${q.type === 'rank' && V2_RANK_ORDER.length > 0 ? `<button type="button" class="btn-ghost btn-sm" onclick="v2ClearRank()">Clear order</button>` : ''}
+              <button type="button" id="btnV2Next" class="btn-primary" style="padding:10px 26px; font-size:14px;" ${isReady ? '' : 'disabled'} onclick="submitTasteV2Answer()">Next →</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // 2. Idle, Review, or Complete screens inside tasteV2Container
+      if (!iv2 || iv2.status === 'idle') {
+        v2Box.innerHTML = `
+          <div class="arch-card active-q v2-review-card">
+            <div class="q-kicker">Approach 2 · Active Visual Calibration</div>
+            <div class="q-title">Calibrate What Ace Comments On by Ranking &amp; Classifying Real Posts</div>
+            <div class="q-helper">
+              Each turn, the AI picks a fresh set of recent posts from accounts you follow and asks you to either <strong>rank them #1–#X</strong> or <strong>classify each as Comment or Pass</strong>. It runs full-screen with zero clutter, auto-fetches more followed posts when needed, builds a pictorial rubric, and asks whether you're done or want to narrow it down further.
+            </div>
+            <div class="actions">
+              <button id="btnStartV2" class="btn-primary" onclick="startTasteV2()">✨ Start Visual Calibration</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const examples = Array.isArray(iv2.rubricExamples) ? iv2.rubricExamples : [];
+      const isReview = iv2.status === 'review';
+
+      v2Box.innerHTML = `
+        <div class="arch-card ${isReview ? 'active-q' : 'complete-q'} v2-review-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+            <div class="q-kicker" style="margin:0; color:${isReview ? 'var(--gold)' : 'var(--green)'};">
+              ${isReview ? `✓ Ready to Review (${iv2.turns.length} Questions Answered)` : `✓ Rubric Saved (${iv2.turns.length} Questions)`}
+            </div>
+            <button class="btn-sm btn-ghost" onclick="resetTasteV2()">Restart</button>
+          </div>
+          ${iv2.draftName ? `<div class="rubric-name-pill">🏷️ ${escapeHtml(iv2.draftName)}</div>` : ''}
+          <div class="q-title">${escapeHtml(iv2.completionMessage || 'Your Relevance Rubric is ready — are we done, or would you like to narrow it down further?')}</div>
+          ${iv2.draftSummary ? `<div style="font-size:13.5px; color:#e5e7eb; margin-bottom:12px;">${escapeHtml(iv2.draftSummary)}</div>` : ''}
+          <div class="rubric-text">${escapeHtml(iv2.draftRubric)}</div>
+
+          <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin-bottom:8px;">
+            Pictorial Rubric Examples (${examples.length})
+          </div>
+          ${examples.length ? `
+            <div class="example-thumbs" style="margin-bottom:16px;">
+              ${examples.map(ex => `
+                <a class="ex-thumb ${ex.intent === 'negative' ? 'neg' : ''}" href="${escapeHtml(ex.permalink)}" target="_blank" rel="noopener" title="${escapeHtml(ex.label + ' (@' + ex.authorUsername + ')')}">
+                  ${ex.imageUrl ? `<img src="${escapeHtml(proxyImgUrl(ex.imageUrl))}" alt="${escapeHtml(ex.label)}" loading="lazy" />` : `<div style="height:78px; display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--muted);">@${escapeHtml(ex.authorUsername)}</div>`}
+                  <div class="ex-lbl">${ex.intent === 'negative' ? '✕ ' : ''}${escapeHtml(ex.label)}</div>
+                </a>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${isReview ? `
+            <div style="border-top:1px solid var(--border); padding-top:14px; margin-bottom:14px;">
+              <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--green);">Looks good? Save this rubric:</div>
+              <div class="actions">
+                <button id="btnV2ApplyRegrade" class="btn-primary" onclick="applyTasteV2(true)">✓ Done — Save &amp; Re-Grade Queue</button>
+                <button id="btnV2SaveOnly" onclick="applyTasteV2(false)">💾 Done — Save Rubric Only</button>
+              </div>
+            </div>
+            <div style="border-top:1px solid var(--border); padding-top:14px;">
+              <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Want to narrow it down further?</div>
+              <div class="form-row" style="margin-bottom:0;">
+                <input id="v2RefinementNote" type="text" style="flex:1; min-width:220px;" placeholder="Optional: what should we narrow down? (e.g. sneakers vs tailoring)" onkeydown="if(event.key==='Enter') continueTasteV2()" />
+                <button id="btnV2Continue" onclick="continueTasteV2()">🎯 Narrow Down Further →</button>
+              </div>
+            </div>
+          ` : `
+            <div class="actions">
+              <button class="btn-primary" onclick="exitTasteArchitect()">← Back to Engage Queue</button>
+              <button onclick="startTasteV2()">Start New Calibration</button>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
     function renderTasteArchitect() {
       const iv = STATE.settings?.tasteInterview || null;
+      const iv2 = STATE.settings?.tasteInterviewV2 || null;
+
+      document.getElementById('tasteApproachBar').innerHTML = `
+        <button type="button" class="approach-tab ${TASTE_APPROACH === 'v1' ? 'active' : ''}" onclick="setTasteApproach('v1')">
+          <strong>1. Guided Interview ${iv?.status === 'in_progress' ? '· In Progress' : ''}</strong>
+          <span>Multiple-choice Q&amp;A + pick examples from your followed posts</span>
+        </button>
+        <button type="button" class="approach-tab ${TASTE_APPROACH === 'v2' ? 'active' : ''}" onclick="setTasteApproach('v2')">
+          <strong>2. Visual Calibration (Rank &amp; Classify) ${iv2?.status === 'in_progress' || iv2?.status === 'review' ? '· Resume' : ''}</strong>
+          <span>Full-screen distraction-free ranking &amp; Comment/Pass on followed posts</span>
+        </button>
+      `;
+
+      document.getElementById('tasteV1Container').style.display = TASTE_APPROACH === 'v1' ? 'block' : 'none';
+      document.getElementById('tasteV2Container').style.display = TASTE_APPROACH === 'v2' ? 'block' : 'none';
+
+      if (TASTE_APPROACH === 'v2') {
+        renderTasteV2();
+        return;
+      }
+
       const q = iv && iv.status === 'in_progress' ? iv.currentQuestion : null;
       const qPane = document.getElementById('interviewQuestionPane');
       const rPane = document.getElementById('liveRubricPane');

@@ -291,6 +291,41 @@ export interface TasteInterviewState {
   completionMessage: string;
 }
 
+export type TasteV2QuestionType = "rank" | "classify";
+
+export interface TasteV2Question {
+  id: string;
+  stepNumber: number;
+  type: TasteV2QuestionType;
+  prompt: string;
+  helperText: string;
+  postIds: string[];
+  focusHypothesis?: string;
+}
+
+export interface TasteV2Turn {
+  question: TasteV2Question;
+  rankedPostIds?: string[];
+  classifications?: Record<string, "comment" | "pass">;
+  imagesAnalyzed: number;
+  answeredAt: string;
+}
+
+export interface TasteV2State {
+  status: "idle" | "in_progress" | "review" | "complete";
+  startedAt: string;
+  updatedAt: string;
+  turns: TasteV2Turn[];
+  seenPostIds: string[];
+  currentQuestion: TasteV2Question | null;
+  draftName: string;
+  draftRubric: string;
+  draftSummary: string;
+  rubricExamples: RubricExample[];
+  lastLearnedNote: string;
+  completionMessage: string;
+}
+
 export interface EngageSettings {
   relevanceCriteria: string;
   updatedAt: string;
@@ -301,6 +336,7 @@ export interface EngageSettings {
   rubricExamples?: RubricExample[];
   tasteUpdatedAt?: string;
   tasteInterview?: TasteInterviewState | null;
+  tasteInterviewV2?: TasteV2State | null;
 }
 
 export const DEFAULT_RELEVANCE_CRITERIA =
@@ -445,6 +481,7 @@ export class UpstashEngageStore implements EngageStore {
         rubricExamples: [],
         tasteUpdatedAt: "",
         tasteInterview: null,
+        tasteInterviewV2: null,
         ...saved,
       };
     }
@@ -456,6 +493,7 @@ export class UpstashEngageStore implements EngageStore {
       rubricExamples: [],
       tasteUpdatedAt: "",
       tasteInterview: null,
+      tasteInterviewV2: null,
     };
   }
 
@@ -493,6 +531,7 @@ export class MemoryEngageStore implements EngageStore {
     rubricExamples: [],
     tasteUpdatedAt: "",
     tasteInterview: null,
+    tasteInterviewV2: null,
   };
 
   async getAccount(username: string): Promise<WatchedAccount | null> {
