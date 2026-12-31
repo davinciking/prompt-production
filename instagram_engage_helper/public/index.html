@@ -283,6 +283,63 @@
     .gp-title { font-size: 11px; font-weight: 700; color: var(--gold); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
     .gp-row { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; font-size: 12px; }
     .gp-divider { border-top: 1px solid var(--border); margin: 6px 0; }
+    .grade-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .grade-time-link {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: var(--blue);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .grade-time-link:hover {
+      background: transparent;
+      color: var(--gold);
+      text-decoration: underline;
+    }
+    .grade-history-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .grade-select {
+      flex: 1;
+      min-width: 0;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      border-radius: 7px;
+      background: #0f1116;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .rubric-name-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fef08a;
+      background: var(--gold-dim);
+      border: 1px solid rgba(234, 179, 8, 0.4);
+      border-radius: 999px;
+      padding: 3px 10px;
+      margin-bottom: 10px;
+    }
 
     /* Media Flags & Drafts */
     .media-flag { font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 7px; display: inline-flex; align-items: center; gap: 6px; width: fit-content; }
@@ -611,6 +668,16 @@
     </div>
   </div>
 
+  <div id="rubricModal" class="auth-overlay" onclick="if(event.target===this) closeRubricModal()">
+    <div class="slide-modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px;">
+        <h2 id="rubricModalTitle" style="margin:0; font-size:17px;">📜 Relevance Rubric Version</h2>
+        <button class="btn-ghost btn-sm" onclick="closeRubricModal()">✕ Close</button>
+      </div>
+      <div id="rubricModalBody"></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -630,6 +697,8 @@
     let NEWLY_FETCHED_IDS = new Set();
     let PENDING_SLIDE_SELECTIONS = {}; // { [postId]: chosenImageUrl }
     let PENDING_ANSWER_TEXT = '';
+    let RUBRIC_MODAL_POST_ID = null;
+    let RUBRIC_MODAL_GRADE_ID = null;
 
     function getAdminKey() { return localStorage.getItem(KEY_STORAGE) || ''; }
     function showAuthOverlay(show) {
@@ -681,6 +750,18 @@
       const hrs = Math.floor(mins / 60);
       if (hrs < 48) return `${hrs}h ago`;
       return `${Math.floor(hrs / 24)}d ago`;
+    }
+    function formatDateTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
     }
     function proxyImgUrl(rawUrl) { return rawUrl ? '/api/image?url=' + encodeURIComponent(rawUrl) : ''; }
     function igEmbedUrl(permalink) {
@@ -784,6 +865,164 @@
         render();
       } catch (e) { showToast(e.message); }
       finally { btn.disabled = false; btn.textContent = '🎯 Grade'; }
+    }
+
+    async function regradeOne(postId) {
+      const btn = document.getElementById('regrade-btn-' + postId);
+      if (btn) { btn.disabled = true; btn.textContent = '🎯 Grading…'; }
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'score', force: true, postIds: [postId], limit: 1 }),
+        });
+        if (data.state) STATE = data.state;
+        showBackupNotice(data.result?.backupNotice || null);
+        if (data.result?.error) {
+          showToast(data.result.error);
+        } else {
+          const updated = (STATE?.posts || []).find(p => p.id === postId);
+          const scoreStr = typeof updated?.relevanceScore === 'number' ? `${updated.relevanceScore}/100` : 'done';
+          const rubricLabel = data.result?.rubricName ? ` (${data.result.rubricName})` : '';
+          showToast(`Re-graded post → ${scoreStr}${rubricLabel}`);
+        }
+        render();
+      } catch (e) {
+        showToast(e.message);
+        if (btn) { btn.disabled = false; btn.textContent = '🎯 Re-Grade'; }
+      }
+    }
+
+    async function selectPostGradeVersion(postId, gradeId) {
+      try {
+        const data = await apiFetch('/api/taste', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'select_grade', postId, gradeId }),
+        });
+        if (data.state) STATE = data.state;
+        if (!data.ok) {
+          showToast(data.error || 'Could not switch rubric grade');
+        } else {
+          const sel = data.selected;
+          showToast(`Switched grade to ${sel?.rubricName || 'selected rubric'} (${sel?.score ?? ''}/100)`);
+        }
+        render();
+        if (RUBRIC_MODAL_POST_ID === postId) {
+          RUBRIC_MODAL_GRADE_ID = gradeId;
+          renderRubricModal();
+        }
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    function openRubricModal(postId, gradeId) {
+      RUBRIC_MODAL_POST_ID = postId;
+      RUBRIC_MODAL_GRADE_ID = gradeId || null;
+      renderRubricModal();
+      document.getElementById('rubricModal').classList.add('show');
+    }
+
+    function closeRubricModal() {
+      document.getElementById('rubricModal').classList.remove('show');
+      RUBRIC_MODAL_POST_ID = null;
+      RUBRIC_MODAL_GRADE_ID = null;
+    }
+
+    function renderRubricModal() {
+      const post = (STATE?.posts || []).find(p => p.id === RUBRIC_MODAL_POST_ID);
+      if (!post) return;
+      const history = Array.isArray(post.relevanceHistory) && post.relevanceHistory.length > 0
+        ? post.relevanceHistory
+        : (typeof post.relevanceScore === 'number'
+            ? [{
+                id: post.relevanceGradeId || 'current',
+                rubricId: post.relevanceRubricId || 'legacy',
+                rubricName: post.relevanceRubricName || 'Previous Rubric',
+                score: post.relevanceScore,
+                reason: post.relevanceReason || '',
+                gradedAt: post.relevanceScoredAt || '',
+              }]
+            : []);
+
+      const inspected =
+        history.find(g => g.id === RUBRIC_MODAL_GRADE_ID) ||
+        history.find(g => g.id === post.relevanceGradeId) ||
+        history[0] ||
+        null;
+
+      const rubric = inspected
+        ? (STATE?.rubrics || []).find(r => r.id === inspected.rubricId) || null
+        : null;
+
+      const titleEl = document.getElementById('rubricModalTitle');
+      titleEl.textContent = `📜 ${rubric?.name || inspected?.rubricName || 'Relevance Rubric Version'}`;
+
+      const isActiveGrade = inspected && (post.relevanceGradeId === inspected.id || (!post.relevanceGradeId && inspected === history[0]));
+      const sourceLabels = {
+        taste_architect: 'Taste Architect',
+        synthesize: 'Visual Synthesis',
+        manual: 'Manual Edit',
+        default: 'Default',
+        legacy: 'Legacy',
+      };
+
+      const bodyEl = document.getElementById('rubricModalBody');
+      bodyEl.innerHTML = `
+        ${history.length > 1 ? `
+          <div style="margin-bottom:12px; padding:10px; background:var(--panel-2); border:1px solid var(--border); border-radius:10px;">
+            <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin-bottom:6px;">
+              Historical Grades for This Post (${history.length})
+            </div>
+            <div class="form-row" style="margin-bottom:0; align-items:center;">
+              <select class="grade-select" style="font-size:12.5px; padding:7px 10px;" onchange="RUBRIC_MODAL_GRADE_ID=this.value; renderRubricModal();">
+                ${history.map(g => `
+                  <option value="${escapeHtml(g.id)}" ${inspected && inspected.id === g.id ? 'selected' : ''}>
+                    ${escapeHtml(g.rubricName || 'Unnamed Rubric')} — ${escapeHtml(formatDateTime(g.gradedAt))} (${g.score}/100)${post.relevanceGradeId === g.id ? ' ★ Active' : ''}
+                  </option>
+                `).join('')}
+              </select>
+              ${!isActiveGrade && inspected ? `
+                <button class="btn-primary btn-sm" onclick='selectPostGradeVersion(${JSON.stringify(post.id)}, ${JSON.stringify(inspected.id)})'>Use This Grade</button>
+              ` : `<span class="badge b-follower" style="pointer-events:none;">✓ Active Grade</span>`}
+            </div>
+          </div>
+        ` : ''}
+
+        ${inspected ? `
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; font-size:12.5px;">
+            <span class="badge b-total">🎯 ${inspected.score}/100</span>
+            <span style="color:var(--muted);">Graded: <strong style="color:var(--text);">${escapeHtml(formatDateTime(inspected.gradedAt) || 'Unknown time')}</strong></span>
+            ${rubric ? `<span class="badge">${escapeHtml(sourceLabels[rubric.source] || rubric.source)}</span>` : ''}
+          </div>
+          ${inspected.reason ? `<div style="font-size:13px; color:#e5e7eb; margin-bottom:12px;"><strong>Grade Reason:</strong> ${escapeHtml(inspected.reason)}</div>` : ''}
+        ` : ''}
+
+        ${rubric ? `
+          <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">
+            Rubric saved: ${escapeHtml(formatDateTime(rubric.createdAt))}
+          </div>
+          ${rubric.summary ? `<div style="font-size:13px; color:#d1d5db; margin-bottom:10px;">${escapeHtml(rubric.summary)}</div>` : ''}
+          <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin-bottom:6px;">Rubric Criteria</div>
+          <div class="rubric-text">${escapeHtml(rubric.criteria)}</div>
+          ${Array.isArray(rubric.examples) && rubric.examples.length ? `
+            <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin-bottom:8px;">
+              Stored Rubric Examples (${rubric.examples.length})
+            </div>
+            <div class="example-thumbs">
+              ${rubric.examples.map(ex => `
+                <a class="ex-thumb ${ex.intent === 'negative' ? 'neg' : ''}" href="${escapeHtml(ex.permalink)}" target="_blank" rel="noopener" title="${escapeHtml(ex.label + ' (@' + ex.authorUsername + ')')}">
+                  ${ex.imageUrl ? `<img src="${escapeHtml(proxyImgUrl(ex.imageUrl))}" alt="${escapeHtml(ex.label)}" loading="lazy" />` : `<div style="height:78px; display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--muted);">@${escapeHtml(ex.authorUsername)}</div>`}
+                  <div class="ex-lbl">${ex.intent === 'negative' ? '✕ ' : ''}${escapeHtml(ex.label)}</div>
+                </a>
+              `).join('')}
+            </div>
+          ` : ''}
+        ` : `
+          <div class="rubric-text" style="color:var(--muted);">
+            This post was graded before rubric version snapshots were stored. Click <strong>🎯 Re-Grade</strong> on this post to grade it with your current saved rubric and start tracking full rubric history.
+          </div>
+        `}
+      `;
     }
 
     async function draftAll() {
@@ -1086,18 +1325,20 @@
       finally { if (btn) { btn.disabled = false; btn.textContent = 'Submit & Next →'; } }
     }
 
-    async function applyInterviewRubric() {
-      const btn = document.getElementById('btnApplyInterview');
-      if (btn) { btn.disabled = true; btn.textContent = 'Applying & Re-Grading Queue…'; }
+    async function applyInterviewRubric(regrade = true) {
+      const btn = document.getElementById(regrade ? 'btnApplyInterview' : 'btnSaveInterviewOnly');
+      const origText = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = regrade ? 'Saving & Re-Grading Queue…' : 'Saving Rubric…'; }
       try {
-        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'interview_apply', regrade: true }) });
+        const data = await apiFetch('/api/taste', { method: 'POST', body: JSON.stringify({ action: 'interview_apply', regrade }) });
         if (data.state) STATE = data.state;
         showBackupNotice(data.backupNotice || null);
-        if (!data.ok) showToast(data.error || 'Failed to apply');
-        else showToast(`✓ Applied new Relevance Rubric & re-graded ${data.scoreResult?.scored ?? 0} posts!`);
+        if (!data.ok) showToast(data.error || 'Failed to save rubric');
+        else if (regrade) showToast(`✓ Saved "${data.savedRubric?.name || 'Rubric'}" & re-graded ${data.scoreResult?.scored ?? 0} posts!`);
+        else showToast(`✓ Saved "${data.savedRubric?.name || 'Rubric'}" (existing posts not re-graded)`);
         render();
       } catch (e) { showToast(e.message); }
-      finally { if (btn) { btn.disabled = false; btn.textContent = '✓ Apply Rubric & Re-Grade Queue'; } }
+      finally { if (btn) { btn.disabled = false; btn.textContent = origText; } }
     }
 
     async function resetGuidedInterview() {
@@ -1108,14 +1349,15 @@
       render();
     }
 
-    async function saveManualCriteria() {
+    async function saveManualCriteria(regrade = true) {
       const val = document.getElementById('manualRubricInput').value.trim();
       if (!val) return;
-      showToast('Saving rubric & re-grading queue…');
-      const data = await apiFetch('/api/settings', { method: 'POST', body: JSON.stringify({ relevanceCriteria: val, regrade: true }) });
+      showToast(regrade ? 'Saving rubric & re-grading queue…' : 'Saving rubric…');
+      const data = await apiFetch('/api/settings', { method: 'POST', body: JSON.stringify({ relevanceCriteria: val, regrade }) });
       if (data.state) STATE = data.state;
       showBackupNotice(data.scoreResult?.backupNotice || null);
-      showToast(`Saved & re-graded ${data.scoreResult?.scored ?? 0} posts`);
+      if (regrade) showToast(`Saved "${data.savedRubric?.name || 'Rubric'}" & re-graded ${data.scoreResult?.scored ?? 0} posts`);
+      else showToast(`Saved "${data.savedRubric?.name || 'Rubric'}" (existing posts not re-graded)`);
       render();
     }
 
@@ -1288,7 +1530,29 @@
                     <div class="gp-row"><span>Weighted Sum</span><strong>${sc.interactionScore.toLocaleString()}</strong></div>
                   </div>
                 </div>
+                ${STATE.config.hasGeminiKey ? `
+                  <button type="button" id="regrade-btn-${escapeHtml(p.id)}" class="btn-sm" style="margin-left:auto; padding:3px 8px; font-size:11px;" onclick='regradeOne(${JSON.stringify(p.id)})' title="Re-grade only this post with the current active rubric">🎯 Re-Grade</button>
+                ` : ''}
               </div>
+              ${hasScore && p.relevanceScoredAt ? `
+                <div class="grade-meta-row">
+                  <button type="button" class="grade-time-link" onclick='openRubricModal(${JSON.stringify(p.id)}, ${JSON.stringify(p.relevanceGradeId || "")})' title="Click to view the rubric version used for this grade">
+                    🕒 Graded ${escapeHtml(formatDateTime(p.relevanceScoredAt))}${p.relevanceRubricName ? ` · ${escapeHtml(p.relevanceRubricName)}` : ''}
+                  </button>
+                </div>
+              ` : ''}
+              ${Array.isArray(p.relevanceHistory) && p.relevanceHistory.length > 1 ? `
+                <div class="grade-history-row">
+                  <span>Rubric:</span>
+                  <select class="grade-select" onchange='selectPostGradeVersion(${JSON.stringify(p.id)}, this.value)'>
+                    ${p.relevanceHistory.map(g => `
+                      <option value="${escapeHtml(g.id)}" ${(p.relevanceGradeId || p.relevanceHistory[0].id) === g.id ? 'selected' : ''}>
+                        ${escapeHtml(g.rubricName || 'Unnamed Rubric')} — ${escapeHtml(formatDateTime(g.gradedAt))} (${g.score}/100)
+                      </option>
+                    `).join('')}
+                  </select>
+                </div>
+              ` : ''}
               ${flagHtml}
               <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
               ${drafts.length ? `
@@ -1339,8 +1603,11 @@
           <div class="arch-card active-q">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
               <div class="q-kicker" style="margin:0;">Question ${q.stepNumber} · ${isSelect ? (q.pickIntent === 'negative' ? 'Pick Posts to Avoid' : 'Pick Visual Examples') : (isMC ? 'Multiple Choice' : 'Quick Question')}</div>
-              <div style="display:flex; gap:6px;">
-                ${iv.turns.length >= 1 ? `<button class="btn-sm btn-done" onclick="applyInterviewRubric()">Finish &amp; Apply</button>` : ''}
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                ${iv.turns.length >= 1 ? `
+                  <button id="btnSaveInterviewOnly" class="btn-sm" onclick="applyInterviewRubric(false)" title="Save this rubric without re-grading existing posts">💾 Save Only</button>
+                  <button id="btnApplyInterview" class="btn-sm btn-done" onclick="applyInterviewRubric(true)">Finish &amp; Re-Grade</button>
+                ` : ''}
                 <button class="btn-sm btn-ghost" onclick="resetGuidedInterview()">Restart</button>
               </div>
             </div>
@@ -1377,9 +1644,10 @@
           <div class="arch-card complete-q">
             <div class="q-kicker" style="color:var(--green);">✓ Rubric Optimal &amp; Complete (${iv.turns.length} Questions)</div>
             <div class="q-title">${escapeHtml(iv.completionMessage || 'Your Relevance Grading Rubric is optimal and ready to apply!')}</div>
-            <div class="q-helper">Click below to save this rubric and re-grade your entire queue.</div>
+            <div class="q-helper">Save this rubric as your active rubric (with or without re-grading your existing queue).</div>
             <div class="actions">
-              <button id="btnApplyInterview" class="btn-primary" onclick="applyInterviewRubric()">✓ Apply Rubric &amp; Re-Grade Queue</button>
+              <button id="btnApplyInterview" class="btn-primary" onclick="applyInterviewRubric(true)">✓ Save &amp; Re-Grade Queue</button>
+              <button id="btnSaveInterviewOnly" onclick="applyInterviewRubric(false)">💾 Save Rubric Only</button>
               <button onclick="startGuidedInterview()">Start New Interview</button>
             </div>
           </div>
@@ -1387,6 +1655,7 @@
       }
 
       // 2. Right Pane: Live Evolving Rubric + Stored Example Images
+      const liveName = (iv && iv.draftName) ? iv.draftName : (STATE.settings?.activeRubricName || '');
       const liveRubric = (iv && iv.draftRubric) ? iv.draftRubric : (STATE.settings?.relevanceCriteria || '');
       const liveSummary = (iv && iv.draftSummary) ? iv.draftSummary : (STATE.settings?.tasteSummary || '');
       const examples = (iv && Array.isArray(iv.rubricExamples) && iv.rubricExamples.length)
@@ -1396,6 +1665,7 @@
       rPane.innerHTML = `
         <div class="arch-card">
           <div class="q-kicker">Live Evolving Relevance Rubric</div>
+          ${liveName ? `<div class="rubric-name-pill">🏷️ ${escapeHtml(liveName)}</div>` : ''}
           ${liveSummary ? `<div style="font-size:13px; color:#e5e7eb; margin-bottom:10px;">${escapeHtml(liveSummary)}</div>` : ''}
           <div class="rubric-text">${escapeHtml(liveRubric || 'Answer Question 1 to start building your Relevance Rubric from scratch.')}</div>
 
@@ -1417,7 +1687,10 @@
             <summary style="cursor:pointer; font-size:12px; color:var(--muted);">Direct Edit Rubric Text</summary>
             <div style="margin-top:8px;">
               <textarea id="manualRubricInput" rows="3" style="width:100%; margin-bottom:8px;">${escapeHtml(STATE.settings?.relevanceCriteria || '')}</textarea>
-              <button class="btn-sm btn-primary" onclick="saveManualCriteria()">Save &amp; Re-Grade Queue</button>
+              <div class="actions">
+                <button class="btn-sm btn-primary" onclick="saveManualCriteria(true)">Save &amp; Re-Grade Queue</button>
+                <button class="btn-sm" onclick="saveManualCriteria(false)">💾 Save Only</button>
+              </div>
             </div>
           </details>
         </div>

@@ -1,13 +1,14 @@
 import { loadConfig } from "../lib/config.js";
 import {
   advanceTasteInterview,
+  saveRubricVersion,
   scorePostsRelevance,
   startTasteInterview,
   synthesizeTasteFromPicks,
 } from "../lib/gemini.js";
 import { fetchAccountsBatch } from "../lib/instagram.js";
 import { isAuthorized, unauthorizedResponse } from "../lib/security.js";
-import { buildDashboardState, createStore } from "../lib/store.js";
+import { buildDashboardState, createStore, selectPostGrade } from "../lib/store.js";
 
 export async function POST(request: Request): Promise<Response> {
   const config = loadConfig();
@@ -21,10 +22,13 @@ export async function POST(request: Request): Promise<Response> {
         | "synthesize"
         | "fetch_more_following"
         | "score"
+        | "select_grade"
         | "interview_start"
         | "interview_answer"
         | "interview_apply"
         | "interview_reset";
+      postId?: string;
+      gradeId?: string;
       postIds?: string[];
       regrade?: boolean;
       force?: boolean;
@@ -90,38 +94,82 @@ export async function POST(request: Request): Promise<Response> {
       ].slice(0, 12);
 
       const now = new Date().toISOString();
+      const shouldRegrade = body.regrade !== false && Boolean(config.geminiApiKey);
+      const examples = iv.rubricExamples?.length ? iv.rubricExamples : settings.rubricExamples ?? [];
+      const summary = iv.draftSummary || settings.tasteSummary || "";
+      const savedRubric = await saveRubricVersion(store, config, {
+        name: iv.draftName,
+        criteria: iv.draftRubric.slice(0, 1500),
+        summary,
+        examples,
+        source: "taste_architect",
+        createdAt: now,
+      });
+
       await store.saveSettings({
         ...settings,
-        relevanceCriteria: iv.draftRubric.slice(0, 1500),
-        tasteSummary: iv.draftSummary || settings.tasteSummary || "",
-        rubricExamples: iv.rubricExamples?.length ? iv.rubricExamples : settings.rubricExamples ?? [],
+        relevanceCriteria: savedRubric.criteria,
+        activeRubricId: savedRubric.id,
+        activeRubricName: savedRubric.name,
+        tasteSummary: summary,
+        rubricExamples: examples,
         tastePickIds: positivePicks.length > 0 ? positivePicks : settings.tastePickIds,
         tasteUpdatedAt: now,
         updatedAt: now,
         tasteInterview: {
           ...iv,
+          draftName: savedRubric.name,
           status: "complete",
           currentQuestion: null,
           updatedAt: now,
           completionMessage:
             iv.completionMessage ||
-            "Applied your custom Relevance Grading Rubric and re-graded the queue!",
+            (shouldRegrade
+              ? `Saved "${savedRubric.name}" and re-graded the queue!`
+              : `Saved "${savedRubric.name}" as your active rubric (without re-grading existing posts).`),
         },
       });
 
-      const scoreResult =
-        body.regrade !== false && config.geminiApiKey
-          ? await scorePostsRelevance(store, config, { force: true, limit: 120 })
-          : { ok: true, scored: 0, criteria: iv.draftRubric };
+      const scoreResult = shouldRegrade
+        ? await scorePostsRelevance(store, config, { force: true, limit: 120 })
+        : {
+            ok: true,
+            scored: 0,
+            criteria: savedRubric.criteria,
+            rubricId: savedRubric.id,
+            rubricName: savedRubric.name,
+            usedBackup: false,
+            backupNotice: null,
+          };
 
       const state = await buildDashboardState(store, config);
       return Response.json({
         ok: true,
+        savedRubric,
         scoreResult,
         usedBackup: scoreResult.usedBackup,
         backupNotice: scoreResult.backupNotice,
         state,
       });
+    }
+
+    if (action === "select_grade") {
+      const postId = String(body.postId ?? "").trim();
+      const gradeId = String(body.gradeId ?? "").trim();
+      if (!postId || !gradeId) {
+        return Response.json({ ok: false, error: "postId and gradeId are required." }, { status: 400 });
+      }
+      const post = await store.getPost(postId);
+      if (!post) {
+        return Response.json({ ok: false, error: "Post not found." }, { status: 404 });
+      }
+      const selected = selectPostGrade(post, gradeId);
+      if (!selected) {
+        return Response.json({ ok: false, error: "Grade version not found on this post." }, { status: 404 });
+      }
+      await store.savePost(post);
+      const state = await buildDashboardState(store, config);
+      return Response.json({ ok: true, selected, state });
     }
 
     if (action === "interview_reset") {

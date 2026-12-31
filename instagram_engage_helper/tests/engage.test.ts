@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadConfig } from "../lib/config.js";
-import { fetchMediaPartsForPost, generateWithFallback } from "../lib/gemini.js";
+import { ensureActiveRubric, fetchMediaPartsForPost, generateWithFallback, saveRubricVersion } from "../lib/gemini.js";
 import {
   addManualPost,
   addWatchedAccount,
@@ -11,7 +11,14 @@ import {
   parseInstagramExportHandles,
 } from "../lib/instagram.js";
 import { isAuthorized } from "../lib/security.js";
-import { applyPercentileScores, buildDashboardState, computePostScores, MemoryEngageStore } from "../lib/store.js";
+import {
+  applyPercentileScores,
+  buildDashboardState,
+  computePostScores,
+  MemoryEngageStore,
+  recordPostGrade,
+  selectPostGrade,
+} from "../lib/store.js";
 
 test("cleanUsername and cleanTag normalize inputs", () => {
   assert.equal(cleanUsername("  @DoctorAceBoogie "), "doctoraceboogie");
@@ -225,4 +232,71 @@ test("rejected posts are permanently excluded from dashboard state and not re-ad
   assert.equal(state.stats.pending, 0);
   const stored = await store.getPost(pid);
   assert.equal(stored?.status, "rejected");
+});
+
+test("historical rubrics and per-post grade history support multiple grades and switching active rubric", async () => {
+  const store = new MemoryEngageStore();
+  const config = { ...loadConfig(), geminiApiKey: "" };
+
+  const r1 = await saveRubricVersion(store, config, {
+    name: "Heavyweight Heritage & Tunnel Fits",
+    criteria: "Heavyweight canvas, Japanese selvedge denim, and NBA tunnel fits.",
+    summary: "Archival craft and athlete tunnel silhouettes.",
+    source: "taste_architect",
+    createdAt: "2026-12-30T10:00:00.000Z",
+  });
+  const r2 = await saveRubricVersion(store, config, {
+    criteria: "Minimalist loafers, wide pleated trousers, and tonal monochrome layering.",
+    source: "manual",
+    createdAt: "2026-12-31T10:00:00.000Z",
+  });
+  assert.ok(r2.name.length > 0);
+
+  const pid = await addManualPost(store, "https://www.instagram.com/p/hist1/", "archivist", "Selvedge + loafers");
+  const post = (await store.getPost(pid))!;
+
+  // Simulate a pre-history legacy grade, then two versioned grades
+  post.relevanceScore = 60;
+  post.relevanceReason = "Old legacy grade";
+  post.relevanceScoredAt = "2026-12-29T09:00:00.000Z";
+
+  const g1 = recordPostGrade(post, {
+    rubricId: r1.id,
+    rubricName: r1.name,
+    score: 92,
+    reason: "Bullseye selvedge fit",
+    gradedAt: "2026-12-30T11:00:00.000Z",
+  });
+  const g2 = recordPostGrade(post, {
+    rubricId: r2.id,
+    rubricName: r2.name,
+    score: 74,
+    reason: "Partial monochrome match",
+    gradedAt: "2026-12-31T11:00:00.000Z",
+  });
+  await store.savePost(post);
+
+  assert.equal(post.relevanceHistory?.length, 3);
+  assert.equal(post.relevanceScore, 74);
+  assert.equal(post.relevanceRubricId, r2.id);
+  assert.equal(post.relevanceGradeId, g2.id);
+
+  // Switch active grade back to r1 (g1)
+  const switched = selectPostGrade(post, g1.id);
+  assert.ok(switched);
+  await store.savePost(post);
+
+  const state = await buildDashboardState(store, config);
+  assert.equal(state.rubrics.length, 2);
+  assert.equal(state.rubrics[0].id, r2.id); // newest first
+  assert.equal(state.rubrics[1].id, r1.id);
+  assert.equal(state.posts[0].relevanceScore, 92);
+  assert.equal(state.posts[0].relevanceRubricName, "Heavyweight Heritage & Tunnel Fits");
+  assert.equal(state.posts[0].relevanceScoredAt, "2026-12-30T11:00:00.000Z");
+
+  // ensureActiveRubric creates and links a rubric version when settings have no activeRubricId
+  const active = await ensureActiveRubric(store, config);
+  assert.ok(active.id);
+  const updatedSettings = await store.getSettings();
+  assert.equal(updatedSettings.activeRubricId, active.id);
 });
