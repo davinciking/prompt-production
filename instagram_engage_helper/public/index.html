@@ -2090,10 +2090,12 @@
       if (V2_SUBMITTING) return;
       const q = STATE?.settings?.tasteInterviewV2?.currentQuestion;
       if (!q) return;
-      if (q.type === 'rank' && V2_RANK_ORDER.length < q.postIds.length) {
-        return showToast(`Rank all ${q.postIds.length} posts first`);
+      const postMap = new Map((STATE?.posts || []).map(p => [p.id, p]));
+      const visibleIds = q.postIds.filter(id => postMap.has(id));
+      if (q.type === 'rank' && V2_RANK_ORDER.length < visibleIds.length) {
+        return showToast(`Rank all ${visibleIds.length} posts first`);
       }
-      if (q.type === 'classify' && q.postIds.some(id => !V2_CLASSIFICATIONS[id])) {
+      if (q.type === 'classify' && visibleIds.some(id => !V2_CLASSIFICATIONS[id])) {
         return showToast('Classify every post as Comment or Pass first');
       }
 

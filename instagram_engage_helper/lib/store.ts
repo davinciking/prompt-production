@@ -667,8 +667,21 @@ export async function buildDashboardState(store: EngageStore, config: AppConfig)
   const doneTotal = visiblePosts.filter((p) => p.status === "done").length;
   const doneToday = visiblePosts.filter((p) => p.status === "done" && (p.actedAt ?? "").startsWith(todayPrefix)).length;
 
+  const slicedPosts = visiblePosts.slice(0, 250);
+  const slicedIds = new Set(slicedPosts.map((p) => p.id));
+  const pinnedV2Ids = settings.tasteInterviewV2?.currentQuestion?.postIds ?? [];
+  for (const id of pinnedV2Ids) {
+    if (!slicedIds.has(id)) {
+      const match = visiblePosts.find((p) => p.id === id);
+      if (match) {
+        slicedPosts.push(match);
+        slicedIds.add(id);
+      }
+    }
+  }
+
   return {
-    posts: visiblePosts.slice(0, 250),
+    posts: slicedPosts,
     accounts,
     hashtags,
     settings,

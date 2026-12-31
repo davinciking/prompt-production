@@ -366,3 +366,49 @@ test("normalizeTasteV2Question validates rank/classify postIds and fills diverse
   assert.equal(qClassify.postIds.length, 5);
   assert.equal(new Set(qClassify.postIds).size, 5);
 });
+
+test("buildDashboardState always includes posts referenced by active Taste Architect v2 question even beyond 250 posts", async () => {
+  const store = new MemoryEngageStore();
+  const config = loadConfig();
+
+  // Add 260 posts so the oldest posts fall outside the default 250-post slice
+  const ids: string[] = [];
+  for (let i = 0; i < 260; i++) {
+    const id = await addManualPost(store, `https://www.instagram.com/p/bulk_${i}/`, `u${i}`, `Post ${i}`);
+    const p = (await store.getPost(id))!;
+    p.timestamp = new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString();
+    await store.savePost(p);
+    ids.push(id);
+  }
+
+  const oldestId = ids[0];
+  const settings = await store.getSettings();
+  await store.saveSettings({
+    ...settings,
+    tasteInterviewV2: {
+      status: "in_progress",
+      startedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      turns: [],
+      seenPostIds: [oldestId],
+      currentQuestion: {
+        id: "v2q_1",
+        stepNumber: 1,
+        type: "classify",
+        prompt: "Classify",
+        helperText: "",
+        postIds: [oldestId, ids[259]],
+      },
+      draftName: "",
+      draftRubric: "",
+      draftSummary: "",
+      rubricExamples: [],
+      lastLearnedNote: "",
+      completionMessage: "",
+    },
+  });
+
+  const state = await buildDashboardState(store, config);
+  assert.ok(state.posts.some((p) => p.id === oldestId));
+  assert.ok(state.posts.some((p) => p.id === ids[259]));
+});
