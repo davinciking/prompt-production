@@ -10,6 +10,9 @@ A 100% Meta ToS-compliant, cloud-synced **Clipboard + Deep-Link Helper** for `@d
 
 > **Stories & Personal Accounts:** Meta's API does not return other users' Stories or personal/private accounts. Those handles automatically appear in the **Stories & Profiles Quick-Check** bar at the top of the UI for 1-tap opening in Instagram.
 
+## Post Grading & Machine Learning Architecture
+See **[GRADING_README.md](./GRADING_README.md)** for a full walkthrough of V1 (Rubric Grader) vs. V2 (Embeddings + k-NN + Dynamic Few-Shot RAG), ML concept refreshers, and profile storage isolation.
+
 ---
 
 ## Deploy to Vercel (3 Steps)

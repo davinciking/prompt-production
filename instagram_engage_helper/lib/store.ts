@@ -381,11 +381,16 @@ export const V2_LABEL_REWARDS: Record<V2Label, number> = {
   reject: -1.0,
 };
 
+export type V2VectorMediaMode = "video" | "multi_image" | "image" | "cover_only" | "caption_only";
+
 export interface V2PostVector {
   postId: string;
   visualFingerprint: string;
   embedding: number[];
   model: string;
+  mediaMode?: V2VectorMediaMode;
+  slidesEmbedded?: number;
+  totalSlides?: number;
   createdAt: string;
 }
 
