@@ -13,6 +13,9 @@
     "api/taste.ts": {
       "maxDuration": 60
     },
+    "api/v2.ts": {
+      "maxDuration": 60
+    },
     "api/accounts.ts": {
       "maxDuration": 60
     },

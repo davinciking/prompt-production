@@ -25,6 +25,12 @@ import {
   recordPostGrade,
   selectPostGrade,
 } from "../lib/store.js";
+import {
+  buildV2DashboardState,
+  computeV2KnnScore,
+  cosineSimilarity,
+  labelV2Post,
+} from "../lib/v2.js";
 
 test("cleanUsername and cleanTag normalize inputs", () => {
   assert.equal(cleanUsername("  @DoctorAceBoogie "), "doctoraceboogie");
@@ -411,4 +417,92 @@ test("buildDashboardState always includes posts referenced by active Taste Archi
   const state = await buildDashboardState(store, config);
   assert.ok(state.posts.some((p) => p.id === oldestId));
   assert.ok(state.posts.some((p) => p.id === ids[259]));
+});
+
+test("V2 k-NN computes taste similarity and retrieves closest positive/negative precedents", () => {
+  assert.ok(Math.abs(cosineSimilarity([1, 0, 0], [1, 0, 0]) - 1) < 1e-6);
+  assert.ok(Math.abs(cosineSimilarity([1, 0, 0], [0, 1, 0])) < 1e-6);
+
+  const memory = [
+    {
+      entry: {
+        postId: "pos1",
+        label: "comment" as const,
+        reward: 1.0,
+        authorUsername: "kapital",
+        permalink: "https://ig/1",
+        mediaType: "IMAGE",
+        caption: "Selvedge",
+        thumbnailUrl: "",
+        visualFingerprint: "Raw Japanese selvedge denim jacket",
+        labeledAt: "2027-01-01T00:00:00Z",
+      },
+      embedding: [0.95, 0.05, 0],
+    },
+    {
+      entry: {
+        postId: "neg1",
+        label: "reject" as const,
+        reward: -1.0,
+        authorUsername: "spam",
+        permalink: "https://ig/2",
+        mediaType: "IMAGE",
+        caption: "Promo",
+        thumbnailUrl: "",
+        visualFingerprint: "Flashy crypto promo graphic",
+        labeledAt: "2027-01-01T00:00:00Z",
+      },
+      embedding: [0, 0.05, 0.95],
+    },
+  ];
+
+  const nearPos = computeV2KnnScore([0.98, 0.02, 0], memory);
+  assert.ok(nearPos.vectorScore >= 85);
+  assert.equal(nearPos.posPrecedents[0].postId, "pos1");
+  assert.equal(nearPos.negPrecedents[0].postId, "neg1");
+
+  const nearNeg = computeV2KnnScore([0, 0.02, 0.98], memory);
+  assert.ok(nearNeg.vectorScore <= 20);
+});
+
+test("V2 profiles isolate memory, calibration gate, queue statuses, and reset from V1 and each other", async () => {
+  const store = new MemoryEngageStore();
+  const config = { ...loadConfig(), geminiApiKey: "" };
+
+  const postIds: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    postIds.push(await addManualPost(store, `https://www.instagram.com/p/v2_${i}/`, `creator${i}`, `Post ${i}`));
+  }
+
+  // Label 10 posts for Zach (6 positive, 4 negative) -> unlocks Zach's calibration gate
+  for (let i = 0; i < 6; i++) {
+    await labelV2Post(store, config, "zach", postIds[i], i < 3 ? "comment" : "save");
+  }
+  for (let i = 6; i < 10; i++) {
+    await labelV2Post(store, config, "zach", postIds[i], i < 8 ? "pass" : "reject");
+  }
+
+  const zachState = await buildV2DashboardState(store, config, "zach");
+  assert.equal(zachState.calibration.unlocked, true);
+  assert.equal(zachState.calibration.total, 10);
+  assert.equal(zachState.stats.saved, 6);
+  assert.equal(zachState.stats.pending, 2); // 12 total - 6 saved - 2 skipped - 2 rejected = 2 pending
+
+  // Deyonte is completely unaffected (still at 0/10, all 12 pending)
+  const deyonteState = await buildV2DashboardState(store, config, "deyonte");
+  assert.equal(deyonteState.calibration.unlocked, false);
+  assert.equal(deyonteState.calibration.total, 0);
+  assert.equal(deyonteState.stats.pending, 12);
+
+  // V1 is completely unaffected (all 12 still pending in V1)
+  const v1State = await buildDashboardState(store, config);
+  assert.equal(v1State.stats.pending, 12);
+  assert.equal(v1State.stats.saved, 0);
+
+  // Resetting Zach wipes only Zach
+  await store.resetV2Profile("zach");
+  const zachReset = await buildV2DashboardState(store, config, "zach");
+  assert.equal(zachReset.calibration.unlocked, false);
+  assert.equal(zachReset.calibration.total, 0);
+  assert.equal(zachReset.stats.pending, 12);
 });
