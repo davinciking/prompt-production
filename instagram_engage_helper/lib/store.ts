@@ -366,6 +366,75 @@ export interface DashboardState {
   };
 }
 
+export interface V2Profile {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+export type V2Label = "comment" | "save" | "pass" | "reject";
+
+export const V2_LABEL_REWARDS: Record<V2Label, number> = {
+  comment: 1.0,
+  save: 0.7,
+  pass: -0.4,
+  reject: -1.0,
+};
+
+export interface V2PostVector {
+  postId: string;
+  visualFingerprint: string;
+  embedding: number[];
+  model: string;
+  createdAt: string;
+}
+
+export interface V2MemoryEntry {
+  postId: string;
+  label: V2Label;
+  reward: number;
+  authorUsername: string;
+  permalink: string;
+  mediaType: string;
+  caption: string;
+  thumbnailUrl: string;
+  visualFingerprint: string;
+  labeledAt: string;
+}
+
+export interface V2PrecedentRef {
+  postId: string;
+  label: V2Label;
+  authorUsername: string;
+  similarity: number;
+  visualFingerprint: string;
+  permalink: string;
+}
+
+export interface V2PostGrade {
+  postId: string;
+  vectorScore: number;
+  llmScore: number | null;
+  finalScore: number;
+  reason: string;
+  posPrecedents: V2PrecedentRef[];
+  negPrecedents: V2PrecedentRef[];
+  memoryCountAtGrade: number;
+  gradedAt: string;
+}
+
+export interface V2PostStatusEntry {
+  postId: string;
+  status: PostStatus;
+  postedComment: string;
+  actedAt: string | null;
+}
+
+export const DEFAULT_V2_PROFILES: V2Profile[] = [
+  { id: "zach", name: "Zach", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "deyonte", name: "Deyonte", createdAt: "2026-01-01T00:00:01.000Z" },
+];
+
 export interface EngageStore {
   getAccount(username: string): Promise<WatchedAccount | null>;
   saveAccount(account: WatchedAccount): Promise<void>;
@@ -387,6 +456,29 @@ export interface EngageStore {
   getRubric(rubricId: string): Promise<RubricVersion | null>;
   saveRubric(rubric: RubricVersion): Promise<void>;
   listRubrics(): Promise<RubricVersion[]>;
+
+  // V2 Profile-Scoped Memory, Vectors, Grades & Queue Status
+  listV2Profiles(): Promise<V2Profile[]>;
+  saveV2Profile(profile: V2Profile): Promise<void>;
+
+  getV2Vector(postId: string): Promise<V2PostVector | null>;
+  saveV2Vector(vec: V2PostVector): Promise<void>;
+  listV2Vectors(): Promise<V2PostVector[]>;
+
+  getV2Memory(profileId: string, postId: string): Promise<V2MemoryEntry | null>;
+  saveV2Memory(profileId: string, entry: V2MemoryEntry): Promise<void>;
+  deleteV2Memory(profileId: string, postId: string): Promise<boolean>;
+  listV2Memory(profileId: string): Promise<V2MemoryEntry[]>;
+
+  getV2Grade(profileId: string, postId: string): Promise<V2PostGrade | null>;
+  saveV2Grade(profileId: string, grade: V2PostGrade): Promise<void>;
+  listV2Grades(profileId: string): Promise<V2PostGrade[]>;
+
+  getV2Status(profileId: string, postId: string): Promise<V2PostStatusEntry | null>;
+  saveV2Status(profileId: string, entry: V2PostStatusEntry): Promise<void>;
+  listV2Statuses(profileId: string): Promise<V2PostStatusEntry[]>;
+
+  resetV2Profile(profileId: string): Promise<void>;
 }
 
 const ACCOUNTS_KEY = "ace:engage:accounts";
@@ -394,6 +486,11 @@ const HASHTAGS_KEY = "ace:engage:hashtags";
 const POSTS_KEY = "ace:engage:posts";
 const SETTINGS_KEY = "ace:engage:settings";
 const RUBRICS_KEY = "ace:engage:rubrics";
+const V2_PROFILES_KEY = "ace:engage:v2:profiles";
+const V2_VECTORS_KEY = "ace:engage:v2:vectors";
+const v2MemoryKey = (profileId: string) => `ace:engage:v2:p:${profileId}:memory`;
+const v2GradesKey = (profileId: string) => `ace:engage:v2:p:${profileId}:grades`;
+const v2StatusKey = (profileId: string) => `ace:engage:v2:p:${profileId}:status`;
 
 function parseJson<T>(raw: unknown): T | null {
   if (raw == null) return null;
@@ -516,6 +613,103 @@ export class UpstashEngageStore implements EngageStore {
       .map((v) => parseJson<RubricVersion>(v))
       .filter((x): x is RubricVersion => Boolean(x));
   }
+
+  async listV2Profiles(): Promise<V2Profile[]> {
+    const map = await this.redis.hgetall<Record<string, unknown>>(V2_PROFILES_KEY);
+    const list = map
+      ? Object.values(map)
+          .map((v) => parseJson<V2Profile>(v))
+          .filter((x): x is V2Profile => Boolean(x))
+      : [];
+    if (list.length === 0) {
+      for (const p of DEFAULT_V2_PROFILES) {
+        await this.saveV2Profile(p);
+      }
+      return [...DEFAULT_V2_PROFILES];
+    }
+    return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async saveV2Profile(profile: V2Profile): Promise<void> {
+    await this.redis.hset(V2_PROFILES_KEY, { [profile.id]: JSON.stringify(profile) });
+  }
+
+  async getV2Vector(postId: string): Promise<V2PostVector | null> {
+    return parseJson<V2PostVector>(await this.redis.hget(V2_VECTORS_KEY, postId));
+  }
+
+  async saveV2Vector(vec: V2PostVector): Promise<void> {
+    await this.redis.hset(V2_VECTORS_KEY, { [vec.postId]: JSON.stringify(vec) });
+  }
+
+  async listV2Vectors(): Promise<V2PostVector[]> {
+    const map = await this.redis.hgetall<Record<string, unknown>>(V2_VECTORS_KEY);
+    if (!map) return [];
+    return Object.values(map)
+      .map((v) => parseJson<V2PostVector>(v))
+      .filter((x): x is V2PostVector => Boolean(x));
+  }
+
+  async getV2Memory(profileId: string, postId: string): Promise<V2MemoryEntry | null> {
+    return parseJson<V2MemoryEntry>(await this.redis.hget(v2MemoryKey(profileId), postId));
+  }
+
+  async saveV2Memory(profileId: string, entry: V2MemoryEntry): Promise<void> {
+    await this.redis.hset(v2MemoryKey(profileId), { [entry.postId]: JSON.stringify(entry) });
+  }
+
+  async deleteV2Memory(profileId: string, postId: string): Promise<boolean> {
+    const n = await this.redis.hdel(v2MemoryKey(profileId), postId);
+    return n > 0;
+  }
+
+  async listV2Memory(profileId: string): Promise<V2MemoryEntry[]> {
+    const map = await this.redis.hgetall<Record<string, unknown>>(v2MemoryKey(profileId));
+    if (!map) return [];
+    return Object.values(map)
+      .map((v) => parseJson<V2MemoryEntry>(v))
+      .filter((x): x is V2MemoryEntry => Boolean(x));
+  }
+
+  async getV2Grade(profileId: string, postId: string): Promise<V2PostGrade | null> {
+    return parseJson<V2PostGrade>(await this.redis.hget(v2GradesKey(profileId), postId));
+  }
+
+  async saveV2Grade(profileId: string, grade: V2PostGrade): Promise<void> {
+    await this.redis.hset(v2GradesKey(profileId), { [grade.postId]: JSON.stringify(grade) });
+  }
+
+  async listV2Grades(profileId: string): Promise<V2PostGrade[]> {
+    const map = await this.redis.hgetall<Record<string, unknown>>(v2GradesKey(profileId));
+    if (!map) return [];
+    return Object.values(map)
+      .map((v) => parseJson<V2PostGrade>(v))
+      .filter((x): x is V2PostGrade => Boolean(x));
+  }
+
+  async getV2Status(profileId: string, postId: string): Promise<V2PostStatusEntry | null> {
+    return parseJson<V2PostStatusEntry>(await this.redis.hget(v2StatusKey(profileId), postId));
+  }
+
+  async saveV2Status(profileId: string, entry: V2PostStatusEntry): Promise<void> {
+    await this.redis.hset(v2StatusKey(profileId), { [entry.postId]: JSON.stringify(entry) });
+  }
+
+  async listV2Statuses(profileId: string): Promise<V2PostStatusEntry[]> {
+    const map = await this.redis.hgetall<Record<string, unknown>>(v2StatusKey(profileId));
+    if (!map) return [];
+    return Object.values(map)
+      .map((v) => parseJson<V2PostStatusEntry>(v))
+      .filter((x): x is V2PostStatusEntry => Boolean(x));
+  }
+
+  async resetV2Profile(profileId: string): Promise<void> {
+    await Promise.all([
+      this.redis.del(v2MemoryKey(profileId)),
+      this.redis.del(v2GradesKey(profileId)),
+      this.redis.del(v2StatusKey(profileId)),
+    ]);
+  }
 }
 
 export class MemoryEngageStore implements EngageStore {
@@ -523,6 +717,11 @@ export class MemoryEngageStore implements EngageStore {
   private readonly hashtags = new Map<string, WatchedHashtag>();
   private readonly posts = new Map<string, QueuedPost>();
   private readonly rubrics = new Map<string, RubricVersion>();
+  private readonly v2Profiles = new Map<string, V2Profile>(DEFAULT_V2_PROFILES.map((p) => [p.id, { ...p }]));
+  private readonly v2Vectors = new Map<string, V2PostVector>();
+  private readonly v2Memory = new Map<string, Map<string, V2MemoryEntry>>();
+  private readonly v2Grades = new Map<string, Map<string, V2PostGrade>>();
+  private readonly v2Statuses = new Map<string, Map<string, V2PostStatusEntry>>();
   private settings: EngageSettings = {
     relevanceCriteria: DEFAULT_RELEVANCE_CRITERIA,
     updatedAt: "",
@@ -596,6 +795,81 @@ export class MemoryEngageStore implements EngageStore {
 
   async listRubrics(): Promise<RubricVersion[]> {
     return [...this.rubrics.values()];
+  }
+
+  private bucket<T>(root: Map<string, Map<string, T>>, profileId: string): Map<string, T> {
+    let m = root.get(profileId);
+    if (!m) {
+      m = new Map<string, T>();
+      root.set(profileId, m);
+    }
+    return m;
+  }
+
+  async listV2Profiles(): Promise<V2Profile[]> {
+    return [...this.v2Profiles.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async saveV2Profile(profile: V2Profile): Promise<void> {
+    this.v2Profiles.set(profile.id, profile);
+  }
+
+  async getV2Vector(postId: string): Promise<V2PostVector | null> {
+    return this.v2Vectors.get(postId) ?? null;
+  }
+
+  async saveV2Vector(vec: V2PostVector): Promise<void> {
+    this.v2Vectors.set(vec.postId, vec);
+  }
+
+  async listV2Vectors(): Promise<V2PostVector[]> {
+    return [...this.v2Vectors.values()];
+  }
+
+  async getV2Memory(profileId: string, postId: string): Promise<V2MemoryEntry | null> {
+    return this.bucket(this.v2Memory, profileId).get(postId) ?? null;
+  }
+
+  async saveV2Memory(profileId: string, entry: V2MemoryEntry): Promise<void> {
+    this.bucket(this.v2Memory, profileId).set(entry.postId, entry);
+  }
+
+  async deleteV2Memory(profileId: string, postId: string): Promise<boolean> {
+    return this.bucket(this.v2Memory, profileId).delete(postId);
+  }
+
+  async listV2Memory(profileId: string): Promise<V2MemoryEntry[]> {
+    return [...this.bucket(this.v2Memory, profileId).values()];
+  }
+
+  async getV2Grade(profileId: string, postId: string): Promise<V2PostGrade | null> {
+    return this.bucket(this.v2Grades, profileId).get(postId) ?? null;
+  }
+
+  async saveV2Grade(profileId: string, grade: V2PostGrade): Promise<void> {
+    this.bucket(this.v2Grades, profileId).set(grade.postId, grade);
+  }
+
+  async listV2Grades(profileId: string): Promise<V2PostGrade[]> {
+    return [...this.bucket(this.v2Grades, profileId).values()];
+  }
+
+  async getV2Status(profileId: string, postId: string): Promise<V2PostStatusEntry | null> {
+    return this.bucket(this.v2Statuses, profileId).get(postId) ?? null;
+  }
+
+  async saveV2Status(profileId: string, entry: V2PostStatusEntry): Promise<void> {
+    this.bucket(this.v2Statuses, profileId).set(entry.postId, entry);
+  }
+
+  async listV2Statuses(profileId: string): Promise<V2PostStatusEntry[]> {
+    return [...this.bucket(this.v2Statuses, profileId).values()];
+  }
+
+  async resetV2Profile(profileId: string): Promise<void> {
+    this.v2Memory.delete(profileId);
+    this.v2Grades.delete(profileId);
+    this.v2Statuses.delete(profileId);
   }
 }
 

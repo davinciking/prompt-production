@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Ace Engagement Copilot — V2 Memory Grader</title>
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --panel: #13151b;
+      --panel-2: #1a1d25;
+      --border: #252934;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --gold: #eab308;
+      --gold-dim: rgba(234, 179, 8, 0.14);
+      --green: #22c55e;
+      --blue: #38bdf8;
+      --blue-dim: rgba(56, 189, 248, 0.14);
+      --purple: #c084fc;
+      --red: #f87171;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 18px 16px 80px; }
+
+    button, .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    button:hover, .btn:hover { background: #232732; border-color: #3a4050; text-decoration: none; }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--blue); color: #082f49; border-color: var(--blue); }
+    .btn-primary:hover { background: #7dd3fc; border-color: #7dd3fc; }
+    .btn-gold { background: var(--gold); color: #111; border-color: var(--gold); }
+    .btn-gold:hover { background: #facc15; border-color: #facc15; }
+    .btn-done { color: var(--green); border-color: rgba(34, 197, 94, 0.35); }
+    .btn-done:hover { background: rgba(34, 197, 94, 0.14); }
+    .btn-reject { color: var(--red); border-color: rgba(248, 113, 113, 0.35); }
+    .btn-reject:hover { background: rgba(248, 113, 113, 0.14); border-color: var(--red); }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .btn-ghost:hover { background: var(--panel-2); color: var(--text); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    input, select, textarea {
+      background: #0f1116;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .brand h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+    .v2-pill {
+      font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      background: var(--blue-dim); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+    .brand .meta-line { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .brand .meta-line strong { color: var(--text); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .profile-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .profile-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .profile-select {
+      padding: 5px 10px; font-size: 13px; font-weight: 700; color: #7dd3fc;
+      background: var(--panel-2); border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 8px;
+    }
+    .mem-summary { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+    .mem-chip {
+      padding: 2px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border);
+      font-size: 11.5px; font-weight: 600;
+    }
+
+    .banner {
+      background: var(--blue-dim);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .banner.show { display: flex; flex-wrap: wrap; }
+
+    /* Calibration Gate */
+    .cal-wrap {
+      max-width: 540px;
+      margin: 10px auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .cal-header {
+      background: var(--panel);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .cal-progress-track {
+      height: 8px; background: #0c0d10; border-radius: 999px; overflow: hidden;
+      border: 1px solid var(--border); margin: 10px 0 8px;
+    }
+    .cal-progress-fill {
+      height: 100%; background: linear-gradient(90deg, var(--blue), var(--green));
+      transition: width 0.25s ease;
+    }
+    .cal-card {
+      background: var(--panel);
+      border: 1px solid #323746;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.45);
+    }
+    .cal-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .cal-btn-comment {
+      justify-content: center; padding: 12px; font-size: 14px; border-radius: 11px;
+      background: var(--green); color: #052e16; border-color: var(--green);
+    }
+    .cal-btn-comment:hover { background: #4ade80; }
+    .cal-btn-save {
+      justify-content: center; padding: 12px; font-size: 14px; border-radius: 11px;
+      background: var(--gold-dim); color: #fef08a; border-color: rgba(234,179,8,0.55);
+    }
+    .cal-btn-save:hover { background: rgba(234,179,8,0.24); }
+    .cal-btn-pass {
+      justify-content: center; padding: 11px; font-size: 13.5px; border-radius: 11px;
+      color: var(--muted); border-color: var(--border);
+    }
+    .cal-btn-reject {
+      justify-content: center; padding: 11px; font-size: 13.5px; border-radius: 11px;
+      color: var(--red); border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.08);
+    }
+    .cal-btn-reject:hover { background: rgba(248,113,113,0.18); }
+
+    /* Tabs, Sort & Mode Switch */
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;
+      border-bottom: 1px solid var(--border); padding-bottom: 10px;
+    }
+    .tab {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tab.active { background: var(--panel-2); border-color: var(--border); color: var(--text); }
+    .tab-divider { width: 1px; background: var(--border); margin: 4px; align-self: stretch; }
+    .tab-saved { border-color: rgba(234, 179, 8, 0.3); color: #fde68a; }
+    .tab-saved.active { background: var(--gold-dim); border-color: var(--gold); color: #fef08a; }
+    .count-pill {
+      background: #232732; color: var(--muted); border-radius: 999px;
+      padding: 1px 7px; font-size: 11px; margin-left: 4px;
+    }
+    .sort-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 14px; font-size: 12px; color: var(--muted);
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .draft-pill {
+      font-size: 11px; padding: 4px 8px; border-radius: 6px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .draft-pill.selected { background: var(--blue-dim); border-color: var(--blue); color: #bae6fd; }
+    .mode-switch {
+      display: inline-flex; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 9px; padding: 3px; gap: 3px;
+    }
+    .mode-btn {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 5px 11px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .mode-btn.active { background: var(--blue); color: #082f49; border-color: var(--blue); }
+
+    /* Media & Cards */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .card-media, .ranked-media {
+      background: #090a0d; display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+    .card-media { height: 260px; border-bottom: 1px solid var(--border); }
+    .card-media.is-embed, .ranked-media.is-embed { height: 410px; background: #fff; }
+    .card-media img, .ranked-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .card-media iframe, .ranked-media iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .placeholder { color: var(--muted); font-size: 12px; text-align: center; padding: 12px; }
+    .badge-row {
+      position: absolute; top: 8px; left: 8px; right: 8px;
+      display: flex; justify-content: space-between; gap: 6px; pointer-events: none;
+    }
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+      background: rgba(12, 13, 16, 0.86); border: 1px solid rgba(255,255,255,0.12);
+    }
+    .b-follower { color: var(--green); }
+    .b-following { color: var(--gold); }
+    .b-non_follower { color: var(--blue); }
+    .b-hashtag { color: var(--purple); }
+    .b-manual { color: var(--gold); }
+    .embed-toggle {
+      position: absolute; bottom: 8px; right: 8px; font-size: 11px; font-weight: 700;
+      padding: 4px 9px; border-radius: 6px; background: rgba(12,13,16,0.88); color: var(--text);
+      border: 1px solid rgba(255,255,255,0.18); cursor: pointer; z-index: 3;
+    }
+    .embed-toggle:hover { border-color: var(--blue); color: var(--blue); }
+
+    /* Ranked List */
+    .ranked-list { display: flex; flex-direction: column; gap: 12px; }
+    .ranked-item {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; display: grid; grid-template-columns: 230px minmax(0, 1fr); align-items: stretch;
+    }
+    @media (max-width: 720px) { .ranked-item { grid-template-columns: 1fr; } }
+    .ranked-media { min-height: 210px; border-right: 1px solid var(--border); }
+    @media (max-width: 720px) { .ranked-media { border-right: 0; border-bottom: 1px solid var(--border); height: 240px; } }
+    .rank-badge {
+      position: absolute; top: 8px; left: 8px; z-index: 4; min-width: 34px; height: 28px;
+      padding: 0 9px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 800; background: rgba(12,13,16,0.92); color: var(--text);
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+    .rank-badge.rank-1 { background: #eab308; color: #111; border-color: #fde047; }
+    .rank-badge.rank-2 { background: #e2e8f0; color: #0f172a; border-color: #fff; }
+    .rank-badge.rank-3 { background: #d97706; color: #fff; border-color: #fbbf24; }
+    .card-body, .ranked-body { padding: 13px 15px; display: flex; flex-direction: column; gap: 9px; flex: 1; }
+    .meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+    .meta .handle { color: var(--text); font-weight: 700; font-size: 14px; }
+    .caption { font-size: 13px; color: #d1d5db; max-height: 76px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+
+    /* Scores & Popovers */
+    .score-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .grade-wrap { position: relative; display: inline-block; }
+    .grade-pill {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: var(--panel-2); border: 1px solid var(--border);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .b-total { color: #fef08a; background: rgba(234,179,8,0.16); border-color: rgba(234,179,8,0.5); }
+    .b-v2-high { color: var(--green); border-color: rgba(34,197,94,0.45); }
+    .b-v2-mid { color: var(--blue); border-color: rgba(56,189,248,0.45); }
+    .b-v2-low { color: var(--muted); }
+    .b-interact { color: #fb923c; border-color: rgba(251,146,60,0.4); }
+    .grade-popover {
+      display: none; position: absolute; left: 0; top: calc(100% + 6px);
+      width: 265px; background: #181b22; border: 1px solid #383e4d; border-radius: 10px;
+      padding: 10px 12px; font-size: 12px; color: var(--text); box-shadow: 0 12px 30px rgba(0,0,0,0.55); z-index: 40;
+    }
+    .grade-wrap:hover .grade-popover, .grade-wrap.open .grade-popover { display: block; }
+    .gp-title { font-size: 11px; font-weight: 700; color: var(--blue); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .gp-row { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; font-size: 12px; }
+    .gp-divider { border-top: 1px solid var(--border); margin: 6px 0; }
+    .grade-time-link {
+      background: transparent; border: 0; padding: 0; color: var(--blue);
+      font-size: 11.5px; font-weight: 500; cursor: pointer; text-align: left;
+    }
+    .grade-time-link:hover { background: transparent; color: var(--gold); text-decoration: underline; }
+
+    /* Swipe Deck */
+    .swipe-stage { max-width: 470px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .swipe-header { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: var(--muted); padding: 0 4px; }
+    .swipe-deck-wrap { position: relative; padding-bottom: 10px; }
+    .swipe-next-peek {
+      position: absolute; inset: 10px 14px 0 14px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; opacity: 0.45; transform: scale(0.97); pointer-events: none; z-index: 1;
+    }
+    .swipe-card {
+      position: relative; z-index: 2; background: var(--panel); border: 1px solid #323746;
+      border-radius: 16px; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,0.48);
+      touch-action: pan-y; user-select: none; cursor: grab; transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+    .swipe-card.dragging { cursor: grabbing; transition: none; }
+    .swipe-card .card-media { height: 350px; }
+    .swipe-stamp {
+      position: absolute; top: 22px; z-index: 10; font-size: 20px; font-weight: 900;
+      letter-spacing: 0.08em; padding: 6px 14px; border-radius: 10px; border: 3px solid;
+      opacity: 0; pointer-events: none; text-transform: uppercase; background: rgba(11,12,16,0.72);
+    }
+    .swipe-stamp-save { left: 18px; color: var(--green); border-color: var(--green); transform: rotate(-12deg); }
+    .swipe-stamp-pass { right: 18px; color: var(--red); border-color: var(--red); transform: rotate(12deg); }
+    .swipe-controls { display: flex; align-items: center; gap: 10px; }
+
+    textarea.comment-box { width: 100%; min-height: 70px; resize: vertical; font-size: 13px; }
+    .card-footer { display: flex; flex-wrap: wrap; gap: 7px; margin-top: auto; padding-top: 4px; }
+    .ranked-comment-drawer {
+      background: #0e1015; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .empty {
+      text-align: center; padding: 42px 20px; color: var(--muted);
+      background: var(--panel); border: 1px dashed var(--border); border-radius: var(--radius);
+    }
+
+    /* Modals & Toast */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(8, 9, 12, 0.92);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100;
+    }
+    .overlay.show { display: flex; }
+    .modal-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px; width: 100%; max-width: 680px; max-height: 86vh; overflow-y: auto;
+    }
+    .prec-item {
+      background: #0e1015; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 8px; font-size: 12.5px;
+    }
+    .prec-item.pos { border-left: 3px solid var(--green); }
+    .prec-item.neg { border-left: 3px solid var(--red); }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #181b22; color: var(--text);
+      border: 1px solid var(--blue); border-radius: 10px; padding: 10px 16px;
+      font-size: 13px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      opacity: 0; transform: translateY(10px); transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none; z-index: 120;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div id="authOverlay" class="overlay">
+    <div class="modal-box" style="max-width:380px;">
+      <h2 style="margin:0 0 6px; font-size:18px;">🕶️ Unlock V2 Copilot</h2>
+      <p style="margin:0 0 14px; font-size:13px; color:var(--muted);">Enter your <code>ADMIN_API_KEY</code> once on this device.</p>
+      <input id="adminKeyInput" type="password" placeholder="Admin passphrase..." style="width:100%; margin-bottom:10px;" onkeydown="if(event.key==='Enter') submitAdminKey()" />
+      <button class="btn-primary" style="width:100%; justify-content:center;" onclick="submitAdminKey()">Unlock</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <h1>⚡ Ace Engagement Copilot <span class="v2-pill">V2 · MEMORY GRADER</span></h1>
+        <div class="meta-line">
+          <span>Discover: <strong id="statPending">0</strong></span>
+          <span>Saved Queue: <strong id="statSaved" style="color:var(--gold);">0</strong></span>
+          <span>Graded: <strong id="statGraded" style="color:var(--blue);">0</strong></span>
+          <span>Today: <strong id="statDoneToday">0</strong></span>
+          <span>Total Done: <strong id="statDoneTotal">0</strong></span>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btnRefresh" onclick="refreshV2Feed()">↻ Refresh</button>
+        <button id="btnGradeV2" class="btn-primary" onclick="gradeV2Queue()">⚡ Grade Queue</button>
+        <button onclick="openMemoryModal()">🧠 Memory</button>
+        <a class="btn" href="/" style="border-color:rgba(234,179,8,0.45); color:#fef08a;">← V1 Rubric</a>
+      </div>
+    </header>
+
+    <div id="backupBanner" class="banner">
+      <span id="backupBannerText"></span>
+      <button class="btn-sm" onclick="document.getElementById('backupBanner').classList.remove('show')">Dismiss</button>
+    </div>
+
+    <div id="profileBar" class="profile-bar"></div>
+    <div id="v2Content"></div>
+  </div>
+
+  <!-- Precedents / Grade Inspector Modal -->
+  <div id="gradeModal" class="overlay" onclick="if(event.target===this) closeGradeModal()">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+        <h2 id="gradeModalTitle" style="margin:0; font-size:17px;">⚡ V2 Memory Grade Breakdown</h2>
+        <button class="btn-ghost btn-sm" onclick="closeGradeModal()">✕ Close</button>
+      </div>
+      <div id="gradeModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Memory Manager Modal -->
+  <div id="memoryModal" class="overlay" onclick="if(event.target===this) closeMemoryModal()">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+        <h2 id="memoryModalTitle" style="margin:0; font-size:17px;">🧠 Profile Memory</h2>
+        <button class="btn-ghost btn-sm" onclick="closeMemoryModal()">✕ Close</button>
+      </div>
+      <div id="memoryModalBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const KEY_STORAGE = 'ace_engage_admin_key';
+    const PROFILE_STORAGE = 'ace_engage_v2_profile';
+    const VIEW_MODE_STORAGE = 'ace_engage_v2_view_mode';
+
+    let STATE = null;
+    let ACTIVE_PROFILE_ID = localStorage.getItem(PROFILE_STORAGE) || 'zach';
+    let ACTIVE_TAB = 'all';
+    let VIEW_MODE = localStorage.getItem(VIEW_MODE_STORAGE) === 'swipe' ? 'swipe' : 'list';
+    let SORT_BY = 'total';
+    let MEM_FILTER = 'all';
+    let EXPANDED_COMMENT_IDS = new Set();
+    let LABEL_BUSY = false;
+    let ACTIVE_SWIPE_POST_ID = null;
+
+    function getAdminKey() { return localStorage.getItem(KEY_STORAGE) || ''; }
+    function showAuthOverlay(show) {
+      document.getElementById('authOverlay').classList.toggle('show', show);
+      if (show) setTimeout(() => document.getElementById('adminKeyInput').focus(), 50);
+    }
+    async function submitAdminKey() {
+      const val = document.getElementById('adminKeyInput').value.trim();
+      if (!val) return;
+      localStorage.setItem(KEY_STORAGE, val);
+      document.getElementById('adminKeyInput').value = '';
+      await loadV2State();
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+      const key = getAdminKey();
+      if (key) headers['x-admin-key'] = key;
+      const res = await fetch(path, Object.assign({}, options, { headers }));
+      if (res.status === 401) { showAuthOverlay(true); throw new Error('Unauthorized — enter ADMIN_API_KEY'); }
+      return res.json();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 3600);
+    }
+    function showBackupNotice(notice) {
+      const el = document.getElementById('backupBanner');
+      if (!notice) { el.classList.remove('show'); return; }
+      document.getElementById('backupBannerText').textContent = '⚡ ' + notice;
+      el.classList.add('show');
+    }
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function timeAgo(iso) {
+      if (!iso) return '';
+      const t = new Date(iso).getTime();
+      if (isNaN(t)) return '';
+      const mins = Math.max(0, Math.floor((Date.now() - t) / 60000));
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 48) return `${hrs}h ago`;
+      return `${Math.floor(hrs / 24)}d ago`;
+    }
+    function formatDateTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+    function proxyImgUrl(rawUrl) { return rawUrl ? '/api/image?url=' + encodeURIComponent(rawUrl) : ''; }
+    function igEmbedUrl(permalink) {
+      if (!permalink) return '';
+      const m = String(permalink).match(/instagram\.com\/(p|reel|tv)\/([^/?#]+)/i);
+      return m ? `https://www.instagram.com/${m[1].toLowerCase()}/${m[2]}/embed/` : '';
+    }
+    function mountEmbed(container, permalink) {
+      const embed = igEmbedUrl(permalink);
+      if (!embed) return false;
+      container.classList.add('is-embed');
+      container.innerHTML = `<iframe src="${escapeHtml(embed)}" loading="lazy" allowtransparency="true" allowfullscreen="true" scrolling="no"></iframe>`;
+      return true;
+    }
+    function switchToEmbed(btn, permalink) {
+      const box = btn.closest('.card-media, .ranked-media');
+      if (box) mountEmbed(box, permalink);
+    }
+    function onImgError(imgEl, permalink) {
+      const box = imgEl.closest('.card-media, .ranked-media');
+      if (box && mountEmbed(box, permalink)) return;
+      imgEl.style.display = 'none';
+      const fb = imgEl.nextElementSibling;
+      if (fb && fb.classList.contains('placeholder')) fb.style.display = 'block';
+    }
+    function toggleGradePopover(btn, ev) {
+      ev.stopPropagation();
+      const wrap = btn.closest('.grade-wrap');
+      const wasOpen = wrap.classList.contains('open');
+      document.querySelectorAll('.grade-wrap.open').forEach(el => el.classList.remove('open'));
+      if (!wasOpen) wrap.classList.add('open');
+    }
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.grade-wrap.open').forEach(el => el.classList.remove('open'));
+    });
+
+    async function copyText(text) {
+      if (!text) return false;
+      try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) {}
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function setViewMode(mode) {
+      VIEW_MODE = mode === 'swipe' ? 'swipe' : 'list';
+      localStorage.setItem(VIEW_MODE_STORAGE, VIEW_MODE);
+      render();
+    }
+    function toggleCommentDrawer(postId) {
+      if (EXPANDED_COMMENT_IDS.has(postId)) EXPANDED_COMMENT_IDS.delete(postId);
+      else EXPANDED_COMMENT_IDS.add(postId);
+      render();
+    }
+
+    async function loadV2State(profileId = ACTIVE_PROFILE_ID) {
+      try {
+        STATE = await apiFetch('/api/v2?profile=' + encodeURIComponent(profileId), { method: 'GET' });
+        ACTIVE_PROFILE_ID = STATE.profile.id;
+        localStorage.setItem(PROFILE_STORAGE, ACTIVE_PROFILE_ID);
+        showAuthOverlay(false);
+        render();
+      } catch (e) {
+        if (!String(e.message).includes('Unauthorized')) showToast('Error: ' + e.message);
+      }
+    }
+
+    async function switchProfile(profileId) {
+      ACTIVE_PROFILE_ID = profileId;
+      localStorage.setItem(PROFILE_STORAGE, profileId);
+      ACTIVE_TAB = 'all';
+      EXPANDED_COMMENT_IDS.clear();
+      await loadV2State(profileId);
+      showToast(`Switched to ${STATE?.profile?.name || profileId}'s V2 Memory`);
+    }
+
+    async function createNewProfile() {
+      const name = prompt('Enter a name for the new V2 profile (e.g. "Zach Tailoring" or collaborator name):');
+      if (!name || !name.trim()) return;
+      try {
+        const data = await apiFetch('/api/v2', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'create_profile', profileName: name.trim() }),
+        });
+        if (data.state) {
+          STATE = data.state;
+          ACTIVE_PROFILE_ID = STATE.profile.id;
+          localStorage.setItem(PROFILE_STORAGE, ACTIVE_PROFILE_ID);
+          ACTIVE_TAB = 'all';
+          showToast(`Created V2 profile "${STATE.profile.name}"`);
+          render();
+        }
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function resetCurrentProfile() {
+      const name = STATE?.profile?.name || ACTIVE_PROFILE_ID;
+      if (!confirm(`Reset "${name}"? This will forget all of ${name}'s V2 memory, grades, and queue statuses so every post starts fresh (V1 and other V2 profiles are NOT affected).`)) return;
+      try {
+        const data = await apiFetch('/api/v2', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'reset_profile', profileId: ACTIVE_PROFILE_ID }),
+        });
+        if (data.state) STATE = data.state;
+        ACTIVE_TAB = 'all';
+        EXPANDED_COMMENT_IDS.clear();
+        showToast(`Reset "${name}" — ready for a fresh 10-post calibration`);
+        render();
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function refreshV2Feed() {
+      const btn = document.getElementById('btnRefresh');
+      btn.disabled = true; btn.textContent = '↻ Fetching…';
+      try {
+        const data = await apiFetch('/api/v2', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'fetch', profileId: ACTIVE_PROFILE_ID }),
+        });
+        if (data.state) STATE = data.state;
+        const added = data.summary?.totalNewPosts ?? 0;
+        showToast(`Synced — ${added} new post${added === 1 ? '' : 's'} found`);
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { btn.disabled = false; btn.textContent = '↻ Refresh'; }
+    }
+
+    async function labelPost(postId, label, opts = {}) {
+      if (LABEL_BUSY) return;
+      LABEL_BUSY = true;
+      try {
+        const ta = document.getElementById('box-' + postId);
+        const postedComment = ta ? ta.value.trim() : undefined;
+        const data = await apiFetch('/api/v2', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'label',
+            profileId: ACTIVE_PROFILE_ID,
+            postId,
+            label,
+            markDone: Boolean(opts.markDone),
+            postedComment,
+          }),
+        });
+        if (data.state) STATE = data.state;
+        const msgMap = {
+          comment: opts.markDone ? '✓ Done & reinforced in Memory (+3)' : '💬 Saved for Comment & learned (+3)',
+          save: '🔖 Saved to Queue & learned (+2)',
+          pass: '✕ Passed & learned (-1)',
+          reject: '🗑 Rejected & learned (-3)',
+        };
+        showToast(msgMap[label] || 'Saved to memory');
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { LABEL_BUSY = false; }
+    }
+
+    async function setV2Status(postId, status) {
+      const ta = document.getElementById('box-' + postId);
+      const postedComment = ta ? ta.value.trim() : '';
+      try {
+        const data = await apiFetch('/api/v2', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'status', profileId: ACTIVE_PROFILE_ID, postId, status, postedComment }),
+        });
+        if (data.state) STATE = data.state;
+        showToast(status === 'done' ? '✓ Marked Done & learned (+3)' : (status === 'pending' ? 'Restored to Discover' : 'Updated'));
+        render();
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function gradeV2Queue(forceParam = null) {
+      if (!STATE?.calibration?.unlocked) {
+        return showToast(`Label at least ${STATE?.calibration?.required ?? 10} posts first to unlock V2 grading`);
+      }
+      const btn = document.getElementById('btnGradeV2');
+      const hasUngraded = (STATE?.posts || []).some(p => (p.v2Status === 'pending' || p.v2Status === 'saved') && !p.v2Grade);
+      const force = forceParam !== null ? forceParam : !hasUngraded;
+      btn.disabled = true; btn.textContent = force ? '⚡ Re-Grading…' : '⚡ Grading…';
+      try {
+        const data = await apiFetch('/api/v2', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'grade', profileId: ACTIVE_PROFILE_ID, force, limit: 35, llmLimit: 20 }),
+        });
+        if (data.state) STATE = data.state;
+        showBackupNotice(data.result?.backupNotice || null);
+        if (!data.ok || data.result?.error) showToast(data.result?.error || data.error || 'Grading failed');
+        else showToast(`Graded ${data.result.graded} posts (${data.result.llmGraded} RAG Few-Shot · ${data.result.vectorOnly} Vector k-NN)`);
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { btn.disabled = false; btn.textContent = '⚡ Grade Queue'; }
+    }
+
+    async function regradeV2One(postId) {
+      const btn = document.getElementById('v2-regrade-' + postId);
+      if (btn) { btn.disabled = true; btn.textContent = '⚡ Grading…'; }
+      try {
+        const data = await apiFetch('/api/v2', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'grade', profileId: ACTIVE_PROFILE_ID, force: true, postIds: [postId], limit: 1, llmLimit: 1 }),
+        });
+        if (data.state) STATE = data.state;
+        showBackupNotice(data.result?.backupNotice || null);
+        if (!data.ok || data.result?.error) showToast(data.result?.error || data.error || 'Re-grade failed');
+        else {
+          const p = (STATE?.posts || []).find(x => x.id === postId);
+          showToast(`Re-graded → ${p?.v2Grade?.finalScore ?? '?'}/100 (Memory: ${STATE.calibration.total} posts)`);
+        }
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '⚡ Re-Grade'; } }
+    }
+
+    async function draftV2One(postId) {
+      showToast('Drafting comment options…');
+      try {
+        const data = await apiFetch('/api/v2', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'draft', profileId: ACTIVE_PROFILE_ID, postId }),
+        });
+        if (data.state) STATE = data.state;
+        showBackupNotice(data.result?.backupNotice || null);
+        showToast(data.result?.error || 'Updated drafts');
+        render();
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function draftV2Saved() {
+      const btn = document.getElementById('btnDraftV2Saved');
+      if (btn) { btn.disabled = true; btn.textContent = '✨ Drafting…'; }
+      try {
+        const data = await apiFetch('/api/v2', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'draft', profileId: ACTIVE_PROFILE_ID, statusFilter: 'saved', limit: 10 }),
+        });
+        if (data.state) STATE = data.state;
+        showToast(`Drafted comments for ${data.result?.drafted ?? 0} saved posts`);
+        render();
+      } catch (e) { showToast(e.message); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '✨ Draft All Saved'; } }
+    }
+
+    async function copyAndOpen(postId, permalink) {
+      const ta = document.getElementById('box-' + postId);
+      const text = ta ? ta.value.trim() : '';
+      if (text) {
+        const ok = await copyText(text);
+        showToast(ok ? 'Copied comment! Opening Instagram…' : 'Opening Instagram…');
+      }
+      window.open(permalink, '_blank', 'noopener');
+    }
+
+    function selectDraft(postId, idx, text) {
+      const ta = document.getElementById('box-' + postId);
+      if (ta) ta.value = text;
+      document.querySelectorAll(`[data-draft-group="${postId}"]`).forEach((el, i) => el.classList.toggle('selected', i === idx));
+    }
+
+    function openGradeModal(postId) {
+      const p = (STATE?.posts || []).find(x => x.id === postId);
+      if (!p || !p.v2Grade) return;
+      const g = p.v2Grade;
+      document.getElementById('gradeModalTitle').textContent = `⚡ V2 Grade Breakdown — @${p.authorUsername || p.sourceRef}`;
+      document.getElementById('gradeModalBody').innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <span class="badge b-total">Final: ${g.finalScore}/100</span>
+          <span class="badge" style="color:var(--blue);">Stage 1 Vector k-NN: ${g.vectorScore}/100</span>
+          <span class="badge" style="color:var(--green);">Stage 2 RAG LLM: ${g.llmScore !== null ? g.llmScore + '/100' : 'Vector Only'}</span>
+          <span class="badge">Memory at Grade: ${g.memoryCountAtGrade} posts</span>
+        </div>
+        <div style="font-size:13px; color:#e5e7eb; margin-bottom:10px;"><strong>Reason:</strong> ${escapeHtml(g.reason)}</div>
+        ${p.v2VisualFingerprint ? `<div style="font-size:12px; color:var(--muted); margin-bottom:14px;"><strong>Visual Fingerprint:</strong> ${escapeHtml(p.v2VisualFingerprint)}</div>` : ''}
+
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--green); margin-bottom:6px;">
+          Closest Positive Precedents Used (${(g.posPrecedents || []).length})
+        </div>
+        ${(g.posPrecedents || []).length ? g.posPrecedents.map(pr => `
+          <div class="prec-item pos">
+            <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:3px;">
+              <strong>@${escapeHtml(pr.authorUsername)} · ${escapeHtml(pr.label.toUpperCase())}</strong>
+              <span style="color:var(--green); font-weight:700;">${Math.round((pr.similarity || 0) * 100)}% match</span>
+            </div>
+            <div style="color:var(--muted);">${escapeHtml(pr.visualFingerprint)}</div>
+          </div>
+        `).join('') : '<div style="font-size:12px; color:var(--muted); margin-bottom:10px;">None retrieved</div>'}
+
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--red); margin:12px 0 6px;">
+          Closest Negative Precedents Used (${(g.negPrecedents || []).length})
+        </div>
+        ${(g.negPrecedents || []).length ? g.negPrecedents.map(pr => `
+          <div class="prec-item neg">
+            <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:3px;">
+              <strong>@${escapeHtml(pr.authorUsername)} · ${escapeHtml(pr.label.toUpperCase())}</strong>
+              <span style="color:var(--red); font-weight:700;">${Math.round((pr.similarity || 0) * 100)}% match</span>
+            </div>
+            <div style="color:var(--muted);">${escapeHtml(pr.visualFingerprint)}</div>
+          </div>
+        `).join('') : '<div style="font-size:12px; color:var(--muted);">None retrieved</div>'}
+      `;
+      document.getElementById('gradeModal').classList.add('show');
+    }
+    function closeGradeModal() { document.getElementById('gradeModal').classList.remove('show'); }
+
+    function openMemoryModal() {
+      renderMemoryModal();
+      document.getElementById('memoryModal').classList.add('show');
+    }
+    function closeMemoryModal() { document.getElementById('memoryModal').classList.remove('show'); }
+
+    async function deleteMemoryItem(postId) {
+      try {
+        const data = await apiFetch('/api/v2', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'delete_memory', profileId: ACTIVE_PROFILE_ID, postId }),
+        });
+        if (data.state) STATE = data.state;
+        showToast('Removed from V2 memory');
+        render();
+        renderMemoryModal();
+      } catch (e) { showToast(e.message); }
+    }
+
+    function renderMemoryModal() {
+      const mem = STATE?.memory || [];
+      const filtered = MEM_FILTER === 'all' ? mem : mem.filter(m => m.label === MEM_FILTER);
+      document.getElementById('memoryModalTitle').textContent = `🧠 ${STATE?.profile?.name || ''}'s Memory (${mem.length} posts)`;
+      const filters = ['all', 'comment', 'save', 'pass', 'reject'];
+      document.getElementById('memoryModalBody').innerHTML = `
+        <div class="chips" style="margin-bottom:12px;">
+          ${filters.map(f => `<button class="draft-pill ${MEM_FILTER === f ? 'selected' : ''}" onclick="MEM_FILTER='${f}'; renderMemoryModal();">${f.toUpperCase()} (${f === 'all' ? mem.length : mem.filter(m => m.label === f).length})</button>`).join('')}
+        </div>
+        ${filtered.length ? filtered.map(m => {
+          const isPos = m.label === 'comment' || m.label === 'save';
+          return `
+            <div class="prec-item ${isPos ? 'pos' : 'neg'}">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                <div>
+                  <strong>@${escapeHtml(m.authorUsername)}</strong>
+                  <span class="badge" style="margin-left:6px; color:${isPos ? 'var(--green)' : 'var(--red)'};">${escapeHtml(m.label.toUpperCase())}</span>
+                  <span style="font-size:11px; color:var(--muted); margin-left:6px;">${escapeHtml(formatDateTime(m.labeledAt))}</span>
+                </div>
+                <button class="btn-ghost btn-sm" style="color:var(--red);" onclick='deleteMemoryItem(${JSON.stringify(m.postId)})'>Remove</button>
+              </div>
+              <div style="color:#d1d5db;">${escapeHtml(m.visualFingerprint || m.caption || '(no description)')}</div>
+            </div>
+          `;
+        }).join('') : '<div class="empty">No labeled posts in this filter yet.</div>'}
+      `;
+    }
+
+    async function swipeV2Action(postId, direction) {
+      if (LABEL_BUSY || !postId) return;
+      const card = document.getElementById('v2SwipeCard');
+      if (card) {
+        const stamp = card.querySelector(direction === 'right' ? '.swipe-stamp-save' : '.swipe-stamp-pass');
+        if (stamp) stamp.style.opacity = '1';
+        card.classList.remove('dragging');
+        card.style.transform = `translateX(${direction === 'right' ? '125%' : '-125%'}) rotate(${direction === 'right' ? '16deg' : '-16deg'})`;
+        card.style.opacity = '0';
+        await new Promise(r => setTimeout(r, 190));
+      }
+      await labelPost(postId, direction === 'right' ? 'save' : 'pass');
+    }
+
+    function bindV2SwipeCard() {
+      const card = document.getElementById('v2SwipeCard');
+      if (!card) return;
+      const postId = card.dataset.postId;
+      const saveStamp = card.querySelector('.swipe-stamp-save');
+      const passStamp = card.querySelector('.swipe-stamp-pass');
+      let startX = 0, startY = 0, dx = 0, dragging = false, locked = false;
+      const isInteractive = (el) => Boolean(el && el.closest('button, a, select, input, textarea, iframe, .grade-popover'));
+      card.addEventListener('pointerdown', (e) => {
+        if (LABEL_BUSY || isInteractive(e.target)) return;
+        startX = e.clientX; startY = e.clientY; dx = 0; dragging = true; locked = false;
+        card.setPointerCapture(e.pointerId);
+      });
+      card.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const mx = e.clientX - startX, my = e.clientY - startY;
+        if (!locked) {
+          if (Math.abs(my) > 14 && Math.abs(my) > Math.abs(mx)) { dragging = false; return; }
+          if (Math.abs(mx) > 10) { locked = true; card.classList.add('dragging'); }
+          else return;
+        }
+        dx = mx;
+        card.style.transform = `translateX(${dx}px) rotate(${Math.max(-18, Math.min(18, dx / 18))}deg)`;
+        const ratio = Math.min(1, Math.abs(dx) / 100);
+        if (saveStamp) saveStamp.style.opacity = dx > 12 ? String(ratio) : '0';
+        if (passStamp) passStamp.style.opacity = dx < -12 ? String(ratio) : '0';
+      });
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false; card.classList.remove('dragging');
+        if (locked && Math.abs(dx) >= 95) swipeV2Action(postId, dx > 0 ? 'right' : 'left');
+        else {
+          card.style.transform = '';
+          if (saveStamp) saveStamp.style.opacity = '0';
+          if (passStamp) passStamp.style.opacity = '0';
+        }
+      };
+      card.addEventListener('pointerup', endDrag);
+      card.addEventListener('pointercancel', endDrag);
+    }
+
+    function renderMediaBox(p, badgeLabel, rankNum = null, boxCls = 'card-media') {
+      const rawImg = p.thumbnailUrl || (p.mediaType !== 'VIDEO' ? p.mediaUrl : '');
+      const imgSrc = proxyImgUrl(rawImg);
+      const embedSrc = igEmbedUrl(p.permalink);
+      const useEmbed = !imgSrc && Boolean(embedSrc);
+      const rankCls = rankNum === 1 ? 'rank-1' : (rankNum === 2 ? 'rank-2' : (rankNum === 3 ? 'rank-3' : ''));
+      return `
+        <div class="${boxCls} ${useEmbed ? 'is-embed' : ''}">
+          ${rankNum !== null ? `<span class="rank-badge ${rankCls}">#${rankNum}</span>` : ''}
+          ${imgSrc
+            ? `<img src="${escapeHtml(imgSrc)}" alt="Post" loading="lazy" draggable="false" onerror='onImgError(this, ${JSON.stringify(p.permalink)})' />
+               <div class="placeholder" style="display:none;"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open IG ↗</a></div>
+               ${embedSrc ? `<button type="button" class="embed-toggle" onclick='switchToEmbed(this, ${JSON.stringify(p.permalink)})'>${p.mediaType === 'CAROUSEL_ALBUM' ? '⇆ Swipe' : '▶ Embed'}</button>` : ''}`
+            : (embedSrc
+                ? `<iframe src="${escapeHtml(embedSrc)}" loading="lazy" allowtransparency="true" allowfullscreen="true" scrolling="no"></iframe>`
+                : `<div class="placeholder"><a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener">Open IG ↗</a></div>`)
+          }
+          ${!useEmbed ? `<div class="badge-row" style="${rankNum !== null ? 'left:52px;' : ''}"><span class="badge b-${escapeHtml(p.sourceType)}">${escapeHtml(badgeLabel)}</span><span class="badge">${escapeHtml(p.mediaType)}</span></div>` : ''}
+        </div>
+      `;
+    }
+
+    function renderScoreRow(p) {
+      const g = p.v2Grade;
+      const likes = typeof p.likeCount === 'number' && p.likeCount > 0 ? Math.floor(p.likeCount) : 0;
+      const comments = typeof p.commentsCount === 'number' && p.commentsCount > 0 ? Math.floor(p.commentsCount) : 0;
+      const intScore = typeof p.interactionScore === 'number' ? p.interactionScore : (likes + comments * 5);
+      const scoreCls = g ? (g.finalScore >= 75 ? 'b-v2-high' : (g.finalScore >= 45 ? 'b-v2-mid' : 'b-v2-low')) : 'b-v2-low';
+
+      return `
+        <div class="score-row">
+          ${typeof p.totalScore === 'number' ? `
+            <div class="grade-wrap">
+              <button type="button" class="grade-pill b-total" onclick="toggleGradePopover(this, event)">⭐ ${p.totalScore.toFixed(1)} ⓘ</button>
+              <div class="grade-popover" onclick="event.stopPropagation()">
+                <div class="gp-title">Total (70% V2 / 30% Int)</div>
+                <div class="gp-row"><span>⚡ V2 %ile (${p.relevancePercentile}%)</span><strong>${(p.relevancePercentile * 0.7).toFixed(1)}</strong></div>
+                <div class="gp-row"><span>🔥 Int %ile (${p.interactionPercentile}%)</span><strong>${(p.interactionPercentile * 0.3).toFixed(1)}</strong></div>
+                <div class="gp-divider"></div>
+                <div class="gp-row"><span>Total</span><strong>${p.totalScore.toFixed(1)} / 100</strong></div>
+              </div>
+            </div>
+          ` : ''}
+          ${g ? `
+            <div class="grade-wrap">
+              <button type="button" class="grade-pill ${scoreCls}" onclick="toggleGradePopover(this, event)">⚡ ${g.finalScore} ⓘ</button>
+              <div class="grade-popover" onclick="event.stopPropagation()">
+                <div class="gp-title">V2 Memory Grade: ${g.finalScore}/100</div>
+                <div class="gp-row"><span>Stage 1 Vector k-NN</span><strong>${g.vectorScore}/100</strong></div>
+                <div class="gp-row"><span>Stage 2 RAG LLM</span><strong>${g.llmScore !== null ? g.llmScore + '/100' : 'Vector Only'}</strong></div>
+                <div class="gp-divider"></div>
+                <div style="margin-bottom:6px;">${escapeHtml(g.reason)}</div>
+                <button type="button" class="btn-sm btn-primary" style="width:100%; justify-content:center;" onclick='openGradeModal(${JSON.stringify(p.id)})'>🔍 View Precedents</button>
+              </div>
+            </div>
+          ` : ''}
+          <span class="grade-pill b-interact" style="cursor:default;">🔥 ${intScore.toLocaleString()}</span>
+          ${STATE.config.hasGeminiKey && STATE.calibration.unlocked ? `
+            <button type="button" id="v2-regrade-${escapeHtml(p.id)}" class="btn-sm" style="margin-left:auto; padding:3px 8px; font-size:11px;" onclick='regradeV2One(${JSON.stringify(p.id)})'>⚡ Re-Grade</button>
+          ` : ''}
+        </div>
+        ${g ? `
+          <div>
+            <button type="button" class="grade-time-link" onclick='openGradeModal(${JSON.stringify(p.id)})'>
+              🕒 Graded ${escapeHtml(formatDateTime(g.gradedAt))} · ${g.memoryCountAtGrade} memory posts · View precedents →
+            </button>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function render() {
+      if (!STATE) return;
+      document.getElementById('statPending').textContent = STATE.stats.pending;
+      document.getElementById('statSaved').textContent = STATE.stats.saved;
+      document.getElementById('statGraded').textContent = STATE.stats.graded;
+      document.getElementById('statDoneToday').textContent = STATE.stats.doneToday;
+      document.getElementById('statDoneTotal').textContent = STATE.stats.doneTotal;
+
+      const cal = STATE.calibration;
+      document.getElementById('btnGradeV2').disabled = !cal.unlocked;
+
+      document.getElementById('profileBar').innerHTML = `
+        <div class="profile-left">
+          <span style="color:var(--muted); font-weight:600;">👤 V2 Profile:</span>
+          <select class="profile-select" onchange="switchProfile(this.value)">
+            ${STATE.profiles.map(pr => `<option value="${escapeHtml(pr.id)}" ${pr.id === STATE.profile.id ? 'selected' : ''}>${escapeHtml(pr.name)}</option>`).join('')}
+          </select>
+          <button class="btn-sm" onclick="createNewProfile()">+ New</button>
+          <button class="btn-sm btn-reject" onclick="resetCurrentProfile()">↺ Reset</button>
+        </div>
+        <div class="mem-summary">
+          <span>🧠 Memory: <strong style="color:var(--text);">${cal.total}</strong></span>
+          <span class="mem-chip" style="color:var(--green);">💬 ${cal.counts.comment}</span>
+          <span class="mem-chip" style="color:var(--gold);">🔖 ${cal.counts.save}</span>
+          <span class="mem-chip">✕ ${cal.counts.pass}</span>
+          <span class="mem-chip" style="color:var(--red);">🗑 ${cal.counts.reject}</span>
+        </div>
+      `;
+
+      const root = document.getElementById('v2Content');
+      ACTIVE_SWIPE_POST_ID = null;
+
+      // ==================== PHASE 1: REQUIRED 10-POST CALIBRATION GATE ====================
+      if (!cal.unlocked) {
+        const unlabeledPending = STATE.posts.filter(p => p.v2Status === 'pending' && !p.v2Label);
+        const p = unlabeledPending[0] || null;
+        const pct = Math.min(100, Math.round((cal.total / cal.required) * 100));
+        const posOk = cal.positives >= cal.minPositives;
+        const negOk = cal.negatives >= cal.minNegatives;
+
+        root.innerHTML = `
+          <div class="cal-wrap">
+            <div class="cal-header">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <strong style="font-size:15px;">🌱 Calibrate ${escapeHtml(STATE.profile.name)}'s V2 Memory</strong>
+                <span style="font-size:13px; font-weight:700; color:var(--blue);">${cal.total} / ${cal.required} labeled</span>
+              </div>
+              <div class="cal-progress-track"><div class="cal-progress-fill" style="width:${pct}%;"></div></div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:12px; color:var(--muted);">
+                <span style="color:${posOk ? 'var(--green)' : 'var(--gold)'};">${posOk ? '✓' : '○'} Positives (Comment/Save): ${cal.positives}/${cal.minPositives}+</span>
+                <span style="color:${negOk ? 'var(--green)' : 'var(--gold)'};">${negOk ? '✓' : '○'} Negatives (Pass/Reject): ${cal.negatives}/${cal.minNegatives}+</span>
+              </div>
+            </div>
+
+            ${p ? `
+              <div class="cal-card">
+                ${renderMediaBox(p, p.sourceType, null, 'card-media')}
+                <div class="card-body">
+                  <div class="meta">
+                    <div>
+                      <span class="handle">${escapeHtml(p.authorUsername ? '@' + p.authorUsername : p.sourceRef)}</span>
+                      <span style="margin-left:8px; font-size:11px;">${timeAgo(p.timestamp)}</span>
+                    </div>
+                    <a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener" style="font-size:12px;">Open IG ↗</a>
+                  </div>
+                  <div class="caption" style="max-height:110px;">${escapeHtml(p.caption || '(No caption)')}</div>
+                </div>
+              </div>
+              <div class="cal-actions">
+                <button class="cal-btn-comment" onclick='labelPost(${JSON.stringify(p.id)}, "comment")'>💬 Comment</button>
+                <button class="cal-btn-save" onclick='labelPost(${JSON.stringify(p.id)}, "save")'>🔖 Save</button>
+                <button class="cal-btn-pass" onclick='labelPost(${JSON.stringify(p.id)}, "pass")'>✕ Pass</button>
+                <button class="cal-btn-reject" onclick='labelPost(${JSON.stringify(p.id)}, "reject")'>🗑 Reject</button>
+              </div>
+            ` : `
+              <div class="empty">
+                No more unlabeled posts available right now. Click <strong>↻ Refresh</strong> above (or add sources on V1) to pull more posts!
+              </div>
+            `}
+          </div>
+        `;
+        return;
+      }
+
+      // ==================== PHASE 2: FULL V2 WORKSPACE ====================
+      const pending = STATE.posts.filter(p => p.v2Status === 'pending');
+      const saved = STATE.posts.filter(p => p.v2Status === 'saved');
+      const done = STATE.posts.filter(p => p.v2Status === 'done');
+      const skipped = STATE.posts.filter(p => p.v2Status === 'skipped');
+
+      const discoverTabs = [
+        { id: 'all', label: 'All', count: pending.length },
+        { id: 'following', label: 'Following', count: pending.filter(p => p.sourceType === 'following').length },
+        { id: 'follower', label: 'Followers', count: pending.filter(p => p.sourceType === 'follower').length },
+        { id: 'non_follower', label: 'Non-Followers', count: pending.filter(p => p.sourceType === 'non_follower').length },
+        { id: 'hashtag', label: 'Hashtags', count: pending.filter(p => p.sourceType === 'hashtag').length },
+        { id: 'manual', label: 'Quick Paste', count: pending.filter(p => p.sourceType === 'manual').length },
+      ];
+      const workflowTabs = [
+        { id: 'saved', label: '⭐ Saved Queue', count: saved.length, cls: 'tab-saved' },
+        { id: 'done', label: '✓ Done', count: done.length, cls: '' },
+        { id: 'skipped', label: 'Passed', count: skipped.length, cls: '' },
+      ];
+
+      const isDiscover = !['saved', 'done', 'skipped'].includes(ACTIVE_TAB);
+      let list = ACTIVE_TAB === 'saved' ? saved : (ACTIVE_TAB === 'done' ? done : (ACTIVE_TAB === 'skipped' ? skipped : pending));
+      if (isDiscover && ACTIVE_TAB !== 'all') list = list.filter(p => p.sourceType === ACTIVE_TAB);
+
+      if (isDiscover || ACTIVE_TAB === 'saved') {
+        list = [...list].sort((a, b) => {
+          if (SORT_BY === 'total') {
+            const ta = typeof a.totalScore === 'number' ? a.totalScore : -1;
+            const tb = typeof b.totalScore === 'number' ? b.totalScore : -1;
+            if (ta !== tb) return tb - ta;
+          }
+          if (SORT_BY === 'interaction') {
+            const ia = a.interactionScore ?? 0, ib = b.interactionScore ?? 0;
+            if (ia !== ib) return ib - ia;
+          }
+          const ra = a.v2Grade ? a.v2Grade.finalScore : -1;
+          const rb = b.v2Grade ? b.v2Grade.finalScore : -1;
+          if (ra !== rb) return rb - ra;
+          return (b.timestamp || b.fetchedAt || '').localeCompare(a.timestamp || a.fetchedAt || '');
+        });
+      }
+
+      const sortOpts = [
+        { id: 'total', label: '⭐ Total (70% V2 / 30% Int)' },
+        { id: 'v2', label: '⚡ V2 Memory Score' },
+        { id: 'interaction', label: '🔥 Interactions' },
+      ];
+
+      const ungradedBannerHtml = STATE.stats.graded === 0 ? `
+        <div class="banner show" style="margin-bottom:14px;">
+          <span>🎉 <strong>${escapeHtml(STATE.profile.name)}'s V2 Memory is calibrated (${cal.total} posts)!</strong> Ready to grade your queue with Embeddings + Dynamic Few-Shot RAG.</span>
+          <button class="btn-primary btn-sm" onclick="gradeV2Queue(true)">⚡ Grade Queue Now</button>
+        </div>
+      ` : '';
+
+      const savedBannerHtml = ACTIVE_TAB === 'saved' ? `
+        <div class="banner show" style="background:var(--gold-dim); border-color:rgba(234,179,8,0.4); color:#fef08a;">
+          <div>
+            <strong>⭐ ${escapeHtml(STATE.profile.name)}'s Saved Queue (${saved.length})</strong>
+            <div style="font-size:12px; color:#e5e7eb;">Isolated from V1 and other V2 profiles. Marking Done automatically reinforces your V2 memory!</div>
+          </div>
+          <div class="actions">
+            ${STATE.config.hasGeminiKey && saved.some(p => !(p.drafts && p.drafts.length)) ? `<button id="btnDraftV2Saved" class="btn-gold btn-sm" onclick="draftV2Saved()">✨ Draft All Saved</button>` : ''}
+            <button class="btn-sm" onclick="ACTIVE_TAB='all'; render();">← Back to Discover</button>
+          </div>
+        </div>
+      ` : '';
+
+      const tabsHtml = `
+        <div class="tabs">
+          ${discoverTabs.map(t => `<button class="tab ${ACTIVE_TAB === t.id ? 'active' : ''}" onclick="ACTIVE_TAB='${t.id}'; render();">${t.label}<span class="count-pill">${t.count}</span></button>`).join('')}
+          <span class="tab-divider"></span>
+          ${workflowTabs.map(t => `<button class="tab ${t.cls} ${ACTIVE_TAB === t.id ? 'active' : ''}" onclick="ACTIVE_TAB='${t.id}'; render();">${t.label}<span class="count-pill">${t.count}</span></button>`).join('')}
+        </div>
+      `;
+
+      const sortBarHtml = (isDiscover || ACTIVE_TAB === 'saved') ? `
+        <div class="sort-bar">
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span>Rank by:</span>
+            <div class="chips">${sortOpts.map(s => `<button class="draft-pill ${SORT_BY === s.id ? 'selected' : ''}" onclick="SORT_BY='${s.id}'; render();">${s.label}</button>`).join('')}</div>
+          </div>
+          ${isDiscover ? `
+            <div class="mode-switch">
+              <button type="button" class="mode-btn ${VIEW_MODE === 'list' ? 'active' : ''}" onclick="setViewMode('list')">☰ Ranked List</button>
+              <button type="button" class="mode-btn ${VIEW_MODE === 'swipe' ? 'active' : ''}" onclick="setViewMode('swipe')">🃏 Swipe Deck</button>
+            </div>
+          ` : ''}
+        </div>
+      ` : '';
+
+      let bodyHtml = '';
+      const angleLabels = { fit_critique: 'Fit / Detail', banter: 'Banter', question: 'Question' };
+
+      if (!list.length) {
+        bodyHtml = `<div class="empty">No posts here yet for ${escapeHtml(STATE.profile.name)}.</div>`;
+      } else if (isDiscover && VIEW_MODE === 'swipe') {
+        const p = list[0];
+        ACTIVE_SWIPE_POST_ID = p.id;
+        const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
+        bodyHtml = `
+          <div class="swipe-stage">
+            <div class="swipe-header">
+              <span><strong>#1 of ${list.length}</strong></span>
+              ${saved.length ? `<a href="#" onclick="ACTIVE_TAB='saved'; render(); return false;" style="font-weight:700;">⭐ Saved Queue (${saved.length}) →</a>` : `<span>Every swipe trains ${escapeHtml(STATE.profile.name)}'s memory</span>`}
+            </div>
+            <div class="swipe-deck-wrap">
+              ${list.length > 1 ? `<div class="swipe-next-peek"></div>` : ''}
+              <div id="v2SwipeCard" class="swipe-card" data-post-id="${escapeHtml(p.id)}">
+                <div class="swipe-stamp swipe-stamp-save">♥ SAVE</div>
+                <div class="swipe-stamp swipe-stamp-pass">✕ PASS</div>
+                ${renderMediaBox(p, p.sourceType, 1, 'card-media')}
+                <div class="card-body">
+                  <div class="meta">
+                    <div>
+                      <span class="handle">${escapeHtml(handleLabel)}</span>
+                      <span style="margin-left:8px; font-size:11px;">${timeAgo(p.timestamp)}</span>
+                    </div>
+                    <a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener" style="font-size:12px;">Open IG ↗</a>
+                  </div>
+                  ${renderScoreRow(p)}
+                  <div class="caption" style="max-height:110px;">${escapeHtml(p.caption || '(No caption)')}</div>
+                </div>
+              </div>
+            </div>
+            <div class="swipe-controls">
+              <button type="button" class="cal-btn-pass" style="flex:1;" onclick='swipeV2Action(${JSON.stringify(p.id)}, "left")'>✕ Pass</button>
+              <button type="button" class="cal-btn-save" style="flex:1;" onclick='swipeV2Action(${JSON.stringify(p.id)}, "right")'>🔖 Save</button>
+              <button type="button" class="cal-btn-comment" style="flex:1.1;" onclick='labelPost(${JSON.stringify(p.id)}, "comment")'>💬 Comment</button>
+            </div>
+            <div style="text-align:right;">
+              <button type="button" class="btn-ghost btn-sm" style="color:var(--red);" onclick='labelPost(${JSON.stringify(p.id)}, "reject")'>🗑 Reject (-3)</button>
+            </div>
+          </div>
+        `;
+      } else if (isDiscover && VIEW_MODE === 'list') {
+        bodyHtml = `<div class="ranked-list">` + list.map((p, idx) => {
+          const drafts = p.drafts || [];
+          const initialText = p.v2PostedComment || (drafts[0] ? drafts[0].text : '');
+          const showComposer = EXPANDED_COMMENT_IDS.has(p.id) || drafts.length > 0;
+          const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
+          return `
+            <div class="ranked-item">
+              ${renderMediaBox(p, p.sourceType, idx + 1, 'ranked-media')}
+              <div class="ranked-body">
+                <div class="meta">
+                  <div>
+                    <span class="handle">${escapeHtml(handleLabel)}</span>
+                    <span style="margin-left:8px; font-size:11px;">${timeAgo(p.timestamp)}</span>
+                  </div>
+                  <a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener" style="font-size:12px;">Open IG ↗</a>
+                </div>
+                ${renderScoreRow(p)}
+                <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
+                <div class="card-footer" style="margin-top:0;">
+                  <button type="button" class="btn-gold" onclick='labelPost(${JSON.stringify(p.id)}, "save")'>🔖 Save for Later</button>
+                  <button type="button" onclick='toggleCommentDrawer(${JSON.stringify(p.id)})'>${showComposer ? '▾ Hide Comment' : '💬 Comment Now'}</button>
+                  <button type="button" class="btn-ghost" onclick='labelPost(${JSON.stringify(p.id)}, "pass")'>✕ Pass</button>
+                  <button type="button" class="btn-reject btn-sm" style="margin-left:auto;" onclick='labelPost(${JSON.stringify(p.id)}, "reject")'>✕ Reject</button>
+                </div>
+                ${showComposer ? `
+                  <div class="ranked-comment-drawer">
+                    ${drafts.length ? `
+                      <div class="chips">
+                        ${drafts.map((d, dIdx) => `<button class="draft-pill ${dIdx === 0 ? 'selected' : ''}" data-draft-group="${escapeHtml(p.id)}" onclick='selectDraft(${JSON.stringify(p.id)}, ${dIdx}, ${JSON.stringify(d.text)})'>${escapeHtml(angleLabels[d.angle] || d.angle)}</button>`).join('')}
+                        ${STATE.config.hasGeminiKey ? `<button class="draft-pill" onclick='draftV2One(${JSON.stringify(p.id)})'>↻</button>` : ''}
+                      </div>
+                    ` : (STATE.config.hasGeminiKey ? `<div><button class="btn-sm" onclick='draftV2One(${JSON.stringify(p.id)})'>✨ Draft Comment Options</button></div>` : '')}
+                    <textarea id="box-${escapeHtml(p.id)}" class="comment-box" placeholder="Write or edit comment...">${escapeHtml(initialText)}</textarea>
+                    <div class="actions">
+                      <button class="btn-primary" style="flex:1; justify-content:center;" onclick='copyAndOpen(${JSON.stringify(p.id)}, ${JSON.stringify(p.permalink)})'>📋 Copy &amp; Open ↗</button>
+                      <button class="btn-done" onclick='setV2Status(${JSON.stringify(p.id)}, "done")'>✓ Done</button>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('') + `</div>`;
+      } else {
+        bodyHtml = `<div class="grid">` + list.map((p, idx) => {
+          const drafts = p.drafts || [];
+          const initialText = p.v2PostedComment || (drafts[0] ? drafts[0].text : '');
+          const handleLabel = p.authorUsername ? '@' + p.authorUsername : p.sourceRef;
+          return `
+            <div class="card">
+              ${renderMediaBox(p, p.sourceType, ACTIVE_TAB === 'saved' ? idx + 1 : null, 'card-media')}
+              <div class="card-body">
+                <div class="meta">
+                  <div>
+                    <span class="handle">${escapeHtml(handleLabel)}</span>
+                    <div style="font-size:11px;">${timeAgo(p.timestamp)}</div>
+                  </div>
+                </div>
+                ${renderScoreRow(p)}
+                <div class="caption">${escapeHtml(p.caption || '(No caption)')}</div>
+                ${ACTIVE_TAB !== 'skipped' ? `
+                  ${drafts.length ? `
+                    <div class="chips">
+                      ${drafts.map((d, dIdx) => `<button class="draft-pill ${dIdx === 0 ? 'selected' : ''}" data-draft-group="${escapeHtml(p.id)}" onclick='selectDraft(${JSON.stringify(p.id)}, ${dIdx}, ${JSON.stringify(d.text)})'>${escapeHtml(angleLabels[d.angle] || d.angle)}</button>`).join('')}
+                      ${STATE.config.hasGeminiKey ? `<button class="draft-pill" onclick='draftV2One(${JSON.stringify(p.id)})'>↻</button>` : ''}
+                    </div>
+                  ` : (STATE.config.hasGeminiKey && p.v2Status === 'saved' ? `<div><button class="btn-sm" onclick='draftV2One(${JSON.stringify(p.id)})'>✨ Draft</button></div>` : '')}
+                  <textarea id="box-${escapeHtml(p.id)}" class="comment-box" placeholder="Write or edit comment...">${escapeHtml(initialText)}</textarea>
+                ` : ''}
+                <div class="card-footer">
+                  ${p.v2Status === 'saved' ? `
+                    <button class="btn-primary" style="flex:1; justify-content:center;" onclick='copyAndOpen(${JSON.stringify(p.id)}, ${JSON.stringify(p.permalink)})'>📋 Copy &amp; Open ↗</button>
+                    <button class="btn-done" onclick='setV2Status(${JSON.stringify(p.id)}, "done")'>✓ Done</button>
+                    <button class="btn-ghost btn-sm" onclick='setV2Status(${JSON.stringify(p.id)}, "pending")' title="Move back to Discover">↩</button>
+                    <button class="btn-reject btn-sm" onclick='labelPost(${JSON.stringify(p.id)}, "reject")'>✕</button>
+                  ` : (p.v2Status === 'skipped' ? `
+                    <button class="btn-gold" style="flex:1; justify-content:center;" onclick='labelPost(${JSON.stringify(p.id)}, "save")'>⭐ Move to Saved Queue</button>
+                    <button class="btn-ghost" onclick='setV2Status(${JSON.stringify(p.id)}, "pending")'>↩ Restore</button>
+                  ` : `
+                    <button class="btn-primary" style="flex:1; justify-content:center;" onclick='copyAndOpen(${JSON.stringify(p.id)}, ${JSON.stringify(p.permalink)})'>📋 Copy &amp; Open ↗</button>
+                    <button class="btn-ghost" onclick='setV2Status(${JSON.stringify(p.id)}, "pending")'>Restore</button>
+                  `)}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('') + `</div>`;
+      }
+
+      root.innerHTML = ungradedBannerHtml + tabsHtml + sortBarHtml + savedBannerHtml + bodyHtml;
+      if (isDiscover && VIEW_MODE === 'swipe') bindV2SwipeCard();
+    }
+
+    loadV2State();
+  </script>
+</body>
+</html>
