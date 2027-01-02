@@ -17,6 +17,7 @@ import {
   type V2PostVector,
   type V2PrecedentRef,
   type V2Profile,
+  type V2VectorMediaMode,
   type WatchedAccount,
   type WatchedHashtag,
 } from "./store.js";
@@ -120,7 +121,11 @@ export function computeV2KnnScore(
   return { vectorScore, posPrecedents, negPrecedents };
 }
 
-async function fetchImageBase64(url: string, maxBytes = 1.5 * 1024 * 1024): Promise<{ mimeType: string; data: string } | null> {
+async function fetchBinaryBase64(
+  url: string,
+  allowedPrefix: "image/" | "video/",
+  maxBytes: number
+): Promise<{ mimeType: string; data: string; byteLength: number } | null> {
   if (!url) return null;
   try {
     const res = await fetch(url, { headers: { "User-Agent": "AceEngageCopilot/2.0" } });
@@ -128,10 +133,10 @@ async function fetchImageBase64(url: string, maxBytes = 1.5 * 1024 * 1024): Prom
     const len = Number(res.headers.get("content-length") ?? "0");
     if (len > maxBytes) return null;
     const mimeType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-    if (!mimeType.startsWith("image/")) return null;
+    if (!mimeType.startsWith(allowedPrefix)) return null;
     const buf = Buffer.from(await res.arrayBuffer());
     if (buf.length === 0 || buf.length > maxBytes) return null;
-    return { mimeType, data: buf.toString("base64") };
+    return { mimeType, data: buf.toString("base64"), byteLength: buf.length };
   } catch {
     return null;
   }
@@ -146,14 +151,160 @@ function getBestThumbUrl(post: QueuedPost): string {
   );
 }
 
+interface FingerprintResult {
+  visualFingerprint: string;
+  mediaMode: V2VectorMediaMode;
+  slidesEmbedded: number;
+  totalSlides: number;
+}
+
+const MAX_CAROUSEL_TOTAL_BYTES = 16 * 1024 * 1024;
+const MAX_SINGLE_SLIDE_BYTES = 2.5 * 1024 * 1024;
+
 async function generateVisualFingerprint(
   ai: GoogleGenAI,
   config: AppConfig,
   post: QueuedPost
-): Promise<string> {
+): Promise<FingerprintResult> {
+  const capFallback = () => {
+    const cap = (post.caption || "").replace(/\s+/g, " ").trim().slice(0, 260);
+    return cap ? `Caption-only: ${cap}` : `${post.mediaType} post by @${post.authorUsername || post.sourceRef}`;
+  };
+
+  // 1. Video / Reel: watch the actual mp4 (up to 12 MB), fallback to cover frame
+  if (post.mediaType === "VIDEO" || post.mediaType === "REEL") {
+    if (post.mediaUrl) {
+      const vid = await fetchBinaryBase64(post.mediaUrl, "video/", 12 * 1024 * 1024);
+      if (vid) {
+        try {
+          const fb = await generateWithFallback(
+            config.geminiModel,
+            config.geminiBackupModel,
+            (model) =>
+              ai.models.generateContent({
+                model,
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      {
+                        text: "Watch this Instagram Reel/video and summarize it objectively in 2-3 concise sentences (35-65 words): what happens, outfits/garments/footwear/objects shown, setting, visual style, and any clear spoken or on-screen hook. No fluff.",
+                      },
+                      { inlineData: { mimeType: vid.mimeType, data: vid.data } },
+                    ],
+                  },
+                ],
+                config: { temperature: 0.2 },
+              })
+          );
+          const text = String(fb.value.text ?? "").replace(/\s+/g, " ").trim().slice(0, 420);
+          if (text) {
+            return { visualFingerprint: text, mediaMode: "video", slidesEmbedded: 1, totalSlides: 1 };
+          }
+        } catch {
+          // Fall through to cover frame
+        }
+      }
+    }
+
+    if (post.thumbnailUrl) {
+      const thumb = await fetchBinaryBase64(post.thumbnailUrl, "image/", 2.5 * 1024 * 1024);
+      if (thumb) {
+        try {
+          const fb = await generateWithFallback(
+            config.geminiModel,
+            config.geminiBackupModel,
+            (model) =>
+              ai.models.generateContent({
+                model,
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      {
+                        text: "Describe this Instagram video cover frame objectively in 1-2 concise sentences (20-40 words): main subject, clothing/footwear/objects, setting, and visual style. No fluff.",
+                      },
+                      { inlineData: { mimeType: thumb.mimeType, data: thumb.data } },
+                    ],
+                  },
+                ],
+                config: { temperature: 0.2 },
+              })
+          );
+          const text = String(fb.value.text ?? "").replace(/\s+/g, " ").trim().slice(0, 320);
+          if (text) {
+            return { visualFingerprint: text, mediaMode: "cover_only", slidesEmbedded: 1, totalSlides: 1 };
+          }
+        } catch {
+          // Fall through
+        }
+      }
+    }
+
+    return { visualFingerprint: capFallback(), mediaMode: "caption_only", slidesEmbedded: 0, totalSlides: 1 };
+  }
+
+  // 2. Carousel: fetch ALL slides in parallel (no slide count cap, only 16 MB inline payload guard)
+  if (post.mediaType === "CAROUSEL_ALBUM" && Array.isArray(post.childMediaUrls) && post.childMediaUrls.length > 0) {
+    const urls = post.childMediaUrls;
+    const totalSlides = urls.length;
+    const fetched = await Promise.all(
+      urls.map((u) => fetchBinaryBase64(u, "image/", MAX_SINGLE_SLIDE_BYTES))
+    );
+
+    const inlineParts: Array<{ inlineData: { mimeType: string; data: string } }> = [];
+    let totalBytes = 0;
+    for (const item of fetched) {
+      if (!item) continue;
+      if (totalBytes + item.byteLength > MAX_CAROUSEL_TOTAL_BYTES) break;
+      totalBytes += item.byteLength;
+      inlineParts.push({ inlineData: { mimeType: item.mimeType, data: item.data } });
+    }
+
+    const slidesEmbedded = inlineParts.length;
+    if (slidesEmbedded > 0) {
+      try {
+        const fb = await generateWithFallback(
+          config.geminiModel,
+          config.geminiBackupModel,
+          (model) =>
+            ai.models.generateContent({
+              model,
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    {
+                      text: `Inspect these ${slidesEmbedded} Instagram carousel slides and summarize the full carousel objectively in 2-3 concise sentences (35-70 words): main subjects across the slides, clothing/footwear/garment details, progression/variety, setting, and visual aesthetic. No fluff.`,
+                    },
+                    ...inlineParts,
+                  ],
+                },
+              ],
+              config: { temperature: 0.2 },
+            })
+        );
+        const text = String(fb.value.text ?? "").replace(/\s+/g, " ").trim().slice(0, 440);
+        if (text) {
+          return {
+            visualFingerprint: text,
+            mediaMode: slidesEmbedded > 1 ? "multi_image" : "image",
+            slidesEmbedded,
+            totalSlides,
+          };
+        }
+      } catch {
+        // Fall through
+      }
+    }
+
+    return { visualFingerprint: capFallback(), mediaMode: "caption_only", slidesEmbedded: 0, totalSlides };
+  }
+
+  // 3. Single image
   const imgUrl = getBestThumbUrl(post);
   if (imgUrl) {
-    const img = await fetchImageBase64(imgUrl);
+    const img = await fetchBinaryBase64(imgUrl, "image/", MAX_SINGLE_SLIDE_BYTES);
     if (img) {
       try {
         const fb = await generateWithFallback(
@@ -167,24 +318,26 @@ async function generateVisualFingerprint(
                   role: "user",
                   parts: [
                     {
-                      text: "Describe this Instagram post image objectively in 1 concise sentence (15-30 words): main subject, clothing/footwear/object details, setting, and visual style. No fluff.",
+                      text: "Describe this Instagram post image objectively in 1-2 concise sentences (20-40 words): main subject, clothing/footwear/object details, setting, and visual style. No fluff.",
                     },
-                    { inlineData: img },
+                    { inlineData: { mimeType: img.mimeType, data: img.data } },
                   ],
                 },
               ],
               config: { temperature: 0.2 },
             })
         );
-        const text = String(fb.value.text ?? "").replace(/\s+/g, " ").trim().slice(0, 260);
-        if (text) return text;
+        const text = String(fb.value.text ?? "").replace(/\s+/g, " ").trim().slice(0, 320);
+        if (text) {
+          return { visualFingerprint: text, mediaMode: "image", slidesEmbedded: 1, totalSlides: 1 };
+        }
       } catch {
-        // Fallback to caption-based fingerprint
+        // Fall through
       }
     }
   }
-  const cap = (post.caption || "").replace(/\s+/g, " ").trim().slice(0, 220);
-  return cap ? `Caption-only: ${cap}` : `${post.mediaType} post by @${post.authorUsername || post.sourceRef}`;
+
+  return { visualFingerprint: capFallback(), mediaMode: "caption_only", slidesEmbedded: 0, totalSlides: 1 };
 }
 
 async function embedText(ai: GoogleGenAI, text: string): Promise<{ embedding: number[]; model: string }> {
@@ -212,10 +365,11 @@ async function embedText(ai: GoogleGenAI, text: string): Promise<{ embedding: nu
 export async function ensurePostVector(
   store: EngageStore,
   config: AppConfig,
-  post: QueuedPost
+  post: QueuedPost,
+  forceRefresh = false
 ): Promise<V2PostVector> {
   const existing = await store.getV2Vector(post.id);
-  if (existing && Array.isArray(existing.embedding) && existing.embedding.length > 0) {
+  if (!forceRefresh && existing && Array.isArray(existing.embedding) && existing.embedding.length > 0) {
     return existing;
   }
   if (!config.geminiApiKey) {
@@ -223,12 +377,12 @@ export async function ensurePostVector(
   }
 
   const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
-  const visualFingerprint = await generateVisualFingerprint(ai, config, post);
+  const fp = await generateVisualFingerprint(ai, config, post);
   const embedInput = [
     `Author: @${post.authorUsername || post.sourceRef}`,
     `Channel: ${post.sourceType}`,
     `Media: ${post.mediaType}`,
-    `Visual: ${visualFingerprint}`,
+    `Visual: ${fp.visualFingerprint}`,
     post.caption ? `Caption: ${post.caption.slice(0, 450)}` : "",
   ]
     .filter(Boolean)
@@ -237,9 +391,12 @@ export async function ensurePostVector(
   const { embedding, model } = await embedText(ai, embedInput);
   const vec: V2PostVector = {
     postId: post.id,
-    visualFingerprint,
+    visualFingerprint: fp.visualFingerprint,
     embedding,
     model,
+    mediaMode: fp.mediaMode,
+    slidesEmbedded: fp.slidesEmbedded,
+    totalSlides: fp.totalSlides,
     createdAt: new Date().toISOString(),
   };
   await store.saveV2Vector(vec);
@@ -450,7 +607,12 @@ export async function gradeV2Posts(
 
   for (const post of targets) {
     try {
-      const vec = vectorMap.get(post.id) ?? (await ensurePostVector(store, config, post));
+      const cached = vectorMap.get(post.id);
+      // If single-post force re-grade is requested and cached vector lacks rich mediaMode metadata, refresh it!
+      const needsUpgrade = Boolean(idFilter && force && cached && !cached.mediaMode);
+      const vec = cached && !needsUpgrade
+        ? cached
+        : await ensurePostVector(store, config, post, needsUpgrade);
       vectorMap.set(post.id, vec);
       const knn = computeV2KnnScore(vec.embedding, memoryWithVectors, post.id);
       stage1.push({ post, vec, knn });
@@ -632,6 +794,9 @@ export interface V2QueuedPost extends QueuedPost {
   v2Label: V2Label | null;
   v2Grade: V2PostGrade | null;
   v2VisualFingerprint: string;
+  v2MediaMode: V2VectorMediaMode | null;
+  v2SlidesEmbedded: number | null;
+  v2TotalSlides: number | null;
 }
 
 export interface V2DashboardState {
@@ -710,6 +875,9 @@ export async function buildV2DashboardState(
         v2Label: mem?.label ?? null,
         v2Grade,
         v2VisualFingerprint: vec?.visualFingerprint ?? mem?.visualFingerprint ?? "",
+        v2MediaMode: vec?.mediaMode ?? null,
+        v2SlidesEmbedded: typeof vec?.slidesEmbedded === "number" ? vec.slidesEmbedded : null,
+        v2TotalSlides: typeof vec?.totalSlides === "number" ? vec.totalSlides : null,
         relevanceScore: v2Grade ? v2Grade.finalScore : null,
         relevanceReason: v2Grade ? v2Grade.reason : "",
         relevanceScoredAt: v2Grade ? v2Grade.gradedAt : null,

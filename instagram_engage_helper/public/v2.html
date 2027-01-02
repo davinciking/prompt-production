@@ -309,6 +309,13 @@
       font-size: 11.5px; font-weight: 500; cursor: pointer; text-align: left;
     }
     .grade-time-link:hover { background: transparent; color: var(--gold); text-decoration: underline; }
+    .embed-flag {
+      font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 7px;
+      display: inline-flex; align-items: center; gap: 5px; width: fit-content;
+    }
+    .ef-warn { background: rgba(234, 179, 8, 0.14); border: 1px solid rgba(234, 179, 8, 0.45); color: #fde047; }
+    .ef-ok { background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: #7dd3fc; }
+    .ef-video { background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.35); color: #86efac; }
 
     /* Swipe Deck */
     .swipe-stage { max-width: 470px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
@@ -932,6 +939,30 @@
       `;
     }
 
+    function renderEmbedCoverageBadge(p) {
+      if (!p.v2MediaMode && typeof p.v2SlidesEmbedded !== 'number') return '';
+      if (p.mediaType === 'CAROUSEL_ALBUM') {
+        const emb = p.v2SlidesEmbedded ?? 0;
+        const tot = p.v2TotalSlides ?? (p.childMediaUrls ? p.childMediaUrls.length : 0);
+        if (tot > 0 && emb < tot) {
+          return `<div class="embed-flag ef-warn">⚠️ Partial carousel embedded (${emb}/${tot} slides)</div>`;
+        }
+        if (tot > 1 && emb >= tot) {
+          return `<div class="embed-flag ef-ok">🖼️ All ${tot} carousel slides embedded</div>`;
+        }
+      }
+      if (p.v2MediaMode === 'video') {
+        return `<div class="embed-flag ef-video">🎬 Full video watched &amp; embedded</div>`;
+      }
+      if (p.v2MediaMode === 'cover_only') {
+        return `<div class="embed-flag ef-warn">⚠️ Video cover frame only (mp4 unavailable)</div>`;
+      }
+      if (p.v2MediaMode === 'caption_only') {
+        return `<div class="embed-flag ef-warn">⚠️ Caption-only embedding (media unavailable)</div>`;
+      }
+      return '';
+    }
+
     function renderScoreRow(p) {
       const g = p.v2Grade;
       const likes = typeof p.likeCount === 'number' && p.likeCount > 0 ? Math.floor(p.likeCount) : 0;
@@ -978,6 +1009,7 @@
             </button>
           </div>
         ` : ''}
+        ${renderEmbedCoverageBadge(p)}
       `;
     }
 
